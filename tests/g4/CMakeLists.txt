@@ -11,3 +11,7 @@ endforeach()
 add_application(AirBeigeG4Tests ${G4_TEST_SOURCES})
 target_include_directories(AirBeigeG4Tests PRIVATE "${CMAKE_SOURCE_DIR}/tests")
 target_link_libraries(AirBeigeG4Tests airbeige_core)
+
+# Timings and the Open Transport hardware address, on the real G4.
+add_application(AirBeigeG4Bench bench.c)
+target_link_libraries(AirBeigeG4Bench airbeige_core -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib)
