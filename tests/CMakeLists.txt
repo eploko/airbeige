@@ -7,3 +7,4 @@ endfunction()
 
 airbeige_test(test_base64)
 airbeige_test(test_crypto)
+airbeige_test(test_rtsp)

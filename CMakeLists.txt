@@ -39,6 +39,7 @@ target_include_directories(bearssl PUBLIC third_party/bearssl/inc PRIVATE third_
 add_library(airbeige_core STATIC
     src/core/base64.c
     src/core/airplay_crypto.c
+    src/core/rtsp.c
     "${AIRBEIGE_KEY_C}"
 )
 target_include_directories(airbeige_core PUBLIC src/core)
