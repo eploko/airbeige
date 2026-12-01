@@ -1,0 +1,58 @@
+#ifndef AIRBEIGE_CLOCK_H
+#define AIRBEIGE_CLOCK_H
+
+#include <stdint.h>
+
+/* Maps the receiver's clock to the sender's, from timing exchanges on the
+   timing port, after shairport-sync 5.6.3 (rtp.c:726-951): each exchange
+   gives an offset sample whose dispersion is its round trip less the sender's
+   processing time; older samples are trusted less over time; the estimate is
+   anchored on the sample with the lowest dispersion; and once there is enough
+   history, a least-squares fit adds the drift between the two clocks.
+
+   All times are in microseconds. "remote" is the sender's NTP time converted
+   with ab_ntp_to_us; "local" is the receiver's own monotonic clock.
+
+   Contexts on the G4: ab_clock_add_exchange uses floating point, so call it
+   at task time only. The conversions are integer-only and safe anywhere. */
+
+#define AB_CLOCK_HISTORY 64
+#define AB_CLOCK_MAX_ROUND_TRIP_US 200000 /* longer exchanges are discarded */
+#define AB_CLOCK_FIT_MIN_SAMPLES 8
+#define AB_CLOCK_FIT_MIN_SPAN_US 30000000 /* 30 s of history before fitting drift */
+#define AB_CLOCK_MAX_DRIFT_PPB 1000000    /* 1000 ppm: anything more is a bad fit */
+
+typedef struct {
+	int64_t local_us;
+	int64_t offset_us;     /* remote - local */
+	int64_t dispersion_us; /* grows as the sample ages */
+} ab_clock_sample;
+
+typedef struct {
+	ab_clock_sample samples[AB_CLOCK_HISTORY];
+	int count;
+	int next;
+	/* The published estimate: offset(local) = anchor_offset_us
+	   + drift_ppb * (local - anchor_local_us) / 1e9. */
+	int valid;
+	int64_t anchor_local_us;
+	int64_t anchor_offset_us;
+	int32_t drift_ppb;
+} ab_clock;
+
+/* NTP 32.32 fixed point (seconds since 1900) to microseconds. */
+int64_t ab_ntp_to_us(uint64_t ntp);
+
+void ab_clock_init(ab_clock *clock);
+
+/* Records one timing exchange: the local times the request left and the reply
+   arrived, and the sender's receive and transmit times from the reply (NTP).
+   Returns 1 if the sample was used, 0 if it was discarded. */
+int ab_clock_add_exchange(ab_clock *clock, int64_t local_sent_us, int64_t local_received_us,
+	uint64_t remote_received_ntp, uint64_t remote_sent_ntp);
+
+/* Conversions using the published estimate. Only meaningful once valid. */
+int64_t ab_clock_local_to_remote(const ab_clock *clock, int64_t local_us);
+int64_t ab_clock_remote_to_local(const ab_clock *clock, int64_t remote_us);
+
+#endif
