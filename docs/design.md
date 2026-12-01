@@ -1,144 +1,154 @@
 # AirBeige design
 
-AirBeige is AirPlay for beige boxes: a virtual sound output on a modern Mac that plays through a Power Mac running Mac OS 9.
+AirBeige is AirPlay for beige boxes: a classic AirPlay receiver that runs on a Power Mac under Mac OS 9, so a modern Mac, iPhone or iPad can play to it with nothing installed on the sending side.
 
 ## Summary
 
-- A Core Audio HAL plug-in on the modern Mac adds an output device called "AirBeige". Anything played to it is converted to 16-bit big-endian PCM and sent over UDP to the old Mac.
-- A small OS 9 application on the old Mac receives the packets with Open Transport and plays them through the Sound Manager. All audio work happens in the Open Transport notifier and Sound Manager callbacks, so playback carries on while the Finder or a menu holds the CPU.
-- The old Mac reports how full its buffer is. The plug-in uses that to run its clock at the old Mac's real rate, so neither side drifts and nothing is resampled.
-- Volume and mute on the AirBeige device set the old Mac's system volume.
+- The old Mac runs a small application that advertises itself over Bonjour as an AirPlay speaker. It shows up in a modern Mac's Sound › Output and in any iPhone's AirPlay picker, under the old Mac's File Sharing name.
+- When a sender picks it, the application speaks classic AirPlay ("AirPlay 1", the protocol of the 2004 AirPort Express): it proves itself with an RSA signature, decrypts the AES-encrypted Apple Lossless stream, decodes it and plays it through the Sound Manager at the time the sender asks for.
+- Volume set on the sender changes the old Mac's system volume.
+- The cost is latency. Classic AirPlay buffers about 2 seconds, which senders compensate for when playing video. Sounds that should be instant, such as alerts, arrive late.
 
 ## Glossary
 
-- **HAL plug-in (AudioServerPlugIn)**: a bundle loaded by `coreaudiod`, the macOS audio server, that adds virtual audio devices. It runs inside `coreaudiod`'s sandbox.
-- **Open Transport (OT)**: Mac OS 9's networking stack. A **notifier** is a function OT calls when data arrives, at deferred-task time rather than from the application's event loop.
-- **Sound Manager**: Mac OS 9's audio API. A **sound channel** plays queued commands: `bufferCmd` plays a buffer of samples and `callBackCmd` calls back when the buffers queued before it have played.
-- **Interrupt and deferred-task time**: code that runs outside the application's event loop. It must not allocate memory or call most Toolbox routines.
-- **Jitter buffer**: audio held back on the receiver to absorb uneven packet arrival.
-- **Clock drift**: two crystals never tick at exactly the same rate, typically differing by tens of parts per million.
-- **Retro68**: a GCC cross-compiler for classic Mac OS. **Universal Interfaces 3.4** are Apple's OS 9 headers and libraries, taken from MPW 3.5 Golden Master.
-- **LaunchAPPL / LaunchAPPLServer**: Retro68's tool for sending a freshly built application to a real Mac over TCP and running it there.
+- **Classic AirPlay (RAOP):** the original AirPlay audio protocol. A sender controls the session over RTSP (a text protocol over TCP) and streams audio as RTP packets over UDP. It has no official specification; shairport-sync's source is the reference used here.
+- **shairport-sync:** a widely used open-source AirPlay receiver. Its version 5.6.3 is the reference implementation for this design.
+- **Apple-Challenge:** a random value the sender sends; the receiver must sign it with the AirPort Express private key to be accepted.
+- **AirPort Express key:** the RSA-2048 private key from Apple's AirPort Express firmware. It has been public for over a decade and every open-source classic AirPlay receiver contains it, but it is Apple's key.
+- **ALAC:** Apple Lossless, the audio codec classic AirPlay uses.
+- **RTP timestamp:** a frame counter on each audio packet (44,100 per second), used to schedule playback.
+- **Sync and timing packets:** the sender's clock information. The receiver must ask for the sender's time and then use sync packets to know when each RTP timestamp should be heard.
+- **Open Transport (OT):** Mac OS 9's networking stack. A **notifier** is a function OT calls when data arrives, outside the application's event loop.
+- **Sound Manager:** Mac OS 9's audio API. Buffers are queued on a channel and a callback fires as each is consumed.
+- **Interrupt and deferred-task time:** code that runs outside the event loop. It must not allocate memory or call most Toolbox routines, and should avoid floating point.
+- **Retro68:** a GCC cross-compiler for classic Mac OS. **Universal Interfaces 3.4** are Apple's OS 9 headers and libraries, taken from MPW 3.5 Golden Master.
+- **LaunchAPPL / LaunchAPPLServer:** Retro68's tool for sending a freshly built application to a real Mac over TCP and running it there. Applications report back through a file named `out`.
 
 ## Decisions
 
 | Topic | Decision |
 |---|---|
-| Old Mac | Power Mac G4 "Silver Doors" (Mirrored Drive Doors), Mac OS 9.2.2, wired gigabit Ethernet |
-| Modern Mac | Apple Silicon, the latest macOS, HAL plug-in installed in `/Library/Audio/Plug-Ins/HAL` |
-| Use case | Music and video. Target latency 50–80 ms, reported to macOS so video players keep lip sync |
-| Volume | The device's volume and mute set the old Mac's **system** volume. No flow back from the old Mac |
-| Discovery | Bonjour. The G4 advertises `_airbeige._udp` under its File Sharing name, with TXT `v=1`. The modern Mac uses the receiver on its own when exactly one is on the network |
-| Modern Mac sender | A HAL plug-in. An AirPlay receiver relay was tried and ruled out: macOS never lists an AirPlay receiver that resolves to one of its own addresses (see "AirPlay findings") |
-| OS 9 toolchain | Retro68 (PowerPC, CFM) with Universal Interfaces 3.4 from MPW 3.5 GM |
-| OS 9 testing | The real G4 through LaunchAPPLServer over TCP on the LAN. No emulator: their audio timing comes from the host's clock |
-| macOS builds | Option A: the user runs the commands on the Mac and pastes back the output |
+| Old Mac | Power Mac G4 "Silver Doors" (Mirrored Drive Doors), Mac OS 9.2.2, Open Transport 2.8.3, Sound Manager 3.7.1, 1 GB RAM, wired Ethernet |
+| Route | A classic AirPlay receiver on the G4, chosen 2026-12-02 over a HAL plug-in on the modern Mac (see "Alternatives considered") |
+| Senders | Any classic AirPlay sender. Verified with macOS 27.2.1 (`AirPlay/1005.13.5`); iPhones expected to work, not yet tested |
+| Use case | Music and video at classic AirPlay's ~2 s latency |
+| Volume | The sender's volume sets the G4's system volume, the one the Sound control panel shows. AirPlay's 0 dB is full volume (`0x0100`) |
+| AirPort Express key | Not in the repository. The build takes a PEM file and generates the key as C arrays in the build directory; a helper script extracts the PEM from a shairport-sync checkout |
+| Discovery | Bonjour `_raop._tcp`, named after the G4's File Sharing computer name ("Macintosh" when it is empty) |
+| OS 9 toolchain | Retro68 (PowerPC, CFM) with Universal Interfaces 3.4 |
+| Testing | Portable code with host unit tests; OS 9 code on the real G4 through LaunchAPPLServer |
 
-## Audio format
+## How a session goes
 
-44.1 kHz, 16-bit signed, stereo interleaved, big-endian. That is about 1.4 Mbit/s. The modern Mac does the Float32 to 16-bit big-endian conversion, so the G4 only copies bytes into Sound Manager buffers.
+Observed with macOS 27.2.1 against shairport-sync, and read from shairport-sync's source.
 
-Samples are not scaled for volume on the modern Mac. Scaling a 16-bit signal before sending throws away resolution at low volume, so the old Mac's output stage does the scaling.
+1. **Discovery.** The G4 advertises `XXXXXXXXXXXX@Media G4._raop._tcp` on port 5000 with an IPv4 address only. The 12 hex digits are a stable 6-byte device ID. The TXT record must offer encryption and ALAC (`et=0,1`, `cn=0,1`): macOS refuses to stream to a receiver that offers less.
+2. **OPTIONS.** Sent when the device is picked, and again with an `Apple-Challenge` when playback starts. The G4 answers with `Apple-Response`: an RSA signature over the challenge, the G4's IPv4 address and the 6-byte device ID, zero-padded to 32 bytes.
+3. **ANNOUNCE.** An SDP body naming ALAC (352 frames per packet, 16-bit, stereo, 44.1 kHz), the AES key encrypted with RSA-OAEP (`rsaaeskey`), the AES IV, and the allowed latency range (0.25 s to 2 s).
+4. **SETUP.** The sender gives its control and timing ports. The G4 binds three UDP ports (audio, control, timing) and returns them.
+5. **RECORD.** Playback begins. The G4 starts asking the sender for its time on the timing port.
+6. **Streaming.** Audio packets arrive about every 8 ms. Sync packets on the control port tie RTP timestamps to the sender's clock. `SET_PARAMETER` carries volume. `FLUSH` follows pause and seek.
+7. **TEARDOWN.** The sender ends the session.
 
-## Wire protocol
+## Architecture on the G4
 
-UDP only. TCP would hold up every packet queued behind a lost one, which is worse for live audio than a few milliseconds of silence. Every field is big-endian. The plug-in sends to a fixed port on the G4, and the G4 replies to whatever address and port the audio came from.
+One application. Code is split into a portable core, written in plain C with no Mac OS calls and unit-tested on the build host, and an OS 9 layer around it.
 
-One C header, `protocol/airbeige_protocol.h`, defines the packet layouts for both sides. It is the single source of truth for the format.
+### Execution contexts
 
-Common header (8 bytes): magic `'ABge'` (4 bytes), version (1), type (1), reserved (2).
+| Context | Work done there | Why there |
+|---|---|---|
+| Open Transport notifier (UDP) | Receive audio packets, AES-decrypt, ALAC-decode into the playback ring at their RTP timestamp; receive sync and timing replies and update the clock model | Keeps audio flowing while the event loop is stalled, for example while a menu is held. All buffers are preallocated |
+| Open Transport timer task | Send timing requests (four at 0.3 s intervals, then every 3 s) and resend requests for missing packets | Periodic work independent of the event loop |
+| Sound Manager callback | Copy the next buffer's worth of PCM from the ring, adjusting by one frame when drift exceeds the tolerance, and queue it | Driven by the audio hardware; the spike measured ±0.45 ms jitter |
+| Event loop (task time) | RTSP: parse requests, RSA operations, replies; Bonjour; status window | RSA needs a few kilobytes of stack and may take a while on the G4; RTSP is not time-critical |
 
-| Type | Direction | Body | When |
+Known consequence: while the event loop is stalled, RTSP replies wait. Audio keeps playing, but a `FLUSH` or volume change takes effect only when the stall ends. This is acceptable for a first version and is tested explicitly (plan step 9).
+
+### Playback scheduling
+
+The clock model maps the G4's `Microseconds()` time to the sender's NTP time. Following shairport-sync, it keeps recent timing samples and uses the one with the smallest round trip, with older samples gradually trusted less. A sync packet then gives, for any RTP timestamp, the sender time at which it must be heard. The Sound Manager callback knows when the buffer it queues will start playing: now, plus the audio still queued ahead of it, plus the output hardware's own latency, a constant measured in plan step 6.
+
+- Before the first deadline the G4 plays silence.
+- Late packets are skipped.
+- When the gap between when a frame will be heard and its deadline stays beyond ±2 ms, one frame per packet is dropped or repeated, as shairport-sync does. No resampling.
+
+### Volume
+
+AirPlay sends volume in decibels: 0 (loudest) down to −30, and −144 for mute. The G4's system volume is absolute, 0 to `0x0100` per channel. The mapping treats that scale as linear in amplitude: level = 256 × 10^(dB/20), rounded, at least 1 unless muted, so 0 dB is `0x0100` and −30 dB is `0x0008`. −144 sets level 0. Whether the scale really is linear is checked by ear in plan step 6.
+
+This G4 normally sits at `0x0006` because it drives an amplifier, which is just below AirPlay's −30 dB. Most of the sender's slider is therefore louder than the usual listening level; this was accepted when the mapping was chosen. The G4's own volume is not restored when a session ends.
+
+### Memory
+
+Everything is allocated at start-up, at task time: the playback ring (4 seconds of stereo 16-bit PCM, about 700 KB), the ALAC decoder's state, the RTSP buffers and the Sound Manager buffers. The application's partition is sized accordingly.
+
+## Components
+
+| Component | Choice | Licence | Notes |
 |---|---|---|---|
-| `AUDIO` | Mac → G4 | sequence (u32), sample time of the first frame (u64), frame count (u16), reserved (u16), then PCM | Every IO cycle |
-| `STATE` | Mac → G4 | volume left, volume right (u16 each, Sound Manager scale, `0x0100` = full), mute (u8) | On every change, and once a second while the device exists, so a lost packet heals itself |
-| `STATUS` | G4 → Mac | last sequence received (u32), buffer fill in frames (u32), underruns (u32), packets lost (u32) | About every 50 ms while audio flows |
+| RSA and AES | BearSSL, upstream git at `7bea48e` (2026-04-06, 39 commits after the 0.6 release): `br_rsa_i31_pkcs1_sign` with no hash identifier (raw PKCS#1 v1.5), `br_rsa_i31_oaep_decrypt` with SHA-1, `br_aes_big_cbcdec_*` | MIT | Never allocates and needs no randomness for these operations. The 0.6 release was verified byte-for-byte against OpenSSL on the build host with the AirPort Express key; to be re-run on the upstream commit. Not yet built for PowerPC |
+| Base64 | Own, about 40 lines | n/a | AirPlay omits `=` padding in both directions |
+| ALAC | Apple's ALAC decoder (`macosforge/alac`) | Apache 2.0 | Allocates only in `Init()`; written for PowerPC. A small C++ class. Fallback: David Hammerton's `alac.c` (MIT-style), which must not use its `alac_set_info` on a big-endian host |
+| Bonjour | Apple mDNSResponder-170 core with its Mac OS 9 layer | Apache 2.0 | Proven in the Bonjour spike. Needs a rename of Open Transport's `uid_t`, `gid_t` and `dev_t` around `OpenTptClient.h`, four empty wide-area DNS hooks, and a two-phase exit (`mDNS_StartExit`, wait for `mDNS_ExitNow`, `mDNS_FinalExit`); the `mDNS_Close` macro skips the goodbyes |
+| Device ID | The G4's Ethernet MAC address, from `OTInetGetInterfaceInfo` (`fHWAddr`) | n/a | The header declares the field; whether OT 2.8.3 fills it is checked in plan step 2 |
 
-An `AUDIO` packet carries at most 256 frames (1,024 bytes of PCM, 5.8 ms), which fits in one Ethernet frame without fragmenting.
-
-## Clock: the old Mac sets the pace
-
-The G4's sound hardware consumes samples at its own crystal's rate. If the modern Mac produces them at a slightly different rate, the G4's buffer slowly empties or overflows.
-
-The plug-in owns the device's clock: Core Audio asks it for timestamps (`GetZeroTimeStamp`) and asks apps for audio at that rate. The plug-in sets the nominal host-time length of one period from the G4's `STATUS` reports. If the G4's buffer is filling up, it lengthens the period slightly; if it is draining, it shortens it. The correction comes from a small proportional-integral controller on buffer fill, clamped to ±1,000 ppm. macOS then produces audio at the G4's rate, and nothing has to be resampled.
-
-The controller is a pure function, `(fill, target, state) → (ratio, state)`. It lives in shared C code and is unit-tested on the host.
-
-## OS 9 server
-
-- **Network:** an Open Transport UDP endpoint in asynchronous mode with a notifier. On `T_DATA` the notifier calls `OTRcvUData` and copies the PCM into a ring buffer, placed by sample time. The ring is preallocated at start-up with room for about one second.
-- **Playback:** one stereo `sampledSynth` sound channel at 44.1 kHz. The callback refills buffers from a queue of three, each 1,024 frames (23 ms). Each `bufferCmd` is followed by a `callBackCmd`. When the callback fires, at interrupt time, it copies the next 1,024 frames from the ring into the buffer that just finished, and queues that buffer with `SndDoCommand(…, true)`.
-- **Jitter buffer:** playback starts once the ring holds the target fill (40 ms to begin with). On underrun, it plays silence, counts the underrun, and refills to the target before resuming.
-- **Volume:** `STATE` sets the system volume with `SetDefaultOutputVolume`, which is the volume the Sound control panel shows (verified on the G4, 2026-12-02). The level is absolute, 0 to `0x0100` per channel, so the server reads the current level first and maps the Mac's volume onto that scale deliberately.
-- **Status:** the callback schedules an Open Transport deferred task to send `STATUS`, because Open Transport calls are restricted at hardware interrupt time.
-- **User interface:** one window showing the listening address, buffer fill, underruns and lost packets, plus a Quit menu item. The event loop only redraws that window.
-- **Bonjour:** Apple's mDNSResponder-170 core plus its Mac OS 9 platform layer (`mDNSMacOS9.c`, last changed 2007, Apache 2.0), compiled into the app. It runs at Open Transport notifier time like the audio receiver. Building it with Retro68 needs a rename of Open Transport's `uid_t`, `gid_t` and `dev_t` around `OpenTptClient.h`, and empty stubs for four wide-area DNS hooks the 2007 layer never implemented. On quit the server calls `mDNS_StartExit`, runs its event loop until `mDNS_ExitNow` reports every record gone, then calls `mDNS_FinalExit`. The `mDNS_Close` macro does both steps at once, which closes the endpoint before any goodbye is sent and leaves the receiver listed on other Macs until its records expire.
-
-## Choosing the receiver
-
-The plug-in browses for `_airbeige._udp` and resolves each instance to an address and port.
-
-| Receivers found | What happens |
-|---|---|
-| Exactly one | Use it |
-| None | Keep browsing and send nothing; start the moment one appears |
-| Several | Open question: refuse to guess and require one to be named, or take the first |
-| The chosen one disappears | Stop sending, then apply the same rules again. A G4 that comes back with a new IP address is found again by name |
-
-Instances whose TXT `v` differs from the plug-in's protocol version are ignored.
-
-## macOS plug-in
-
-- **Device:** one AudioServerPlugIn with one device ("AirBeige"), one stereo output stream, 44.1 kHz only, plus a volume control and a mute control. At the IO boundary the stream format is Float32, as Core Audio expects.
-- **IO:** in the `WriteMix` operation of `DoIOOperation`, the plug-in clips Float32 samples to 16-bit big-endian and sends `AUDIO` packets with a non-blocking `sendto`, straight from the IO thread. Trade-off: a system call on the real-time thread is not ideal, but the alternative, a ring buffer plus a sender thread, adds latency and code. We revisit only if measurements show overloads.
-- **Feedback:** a plug-in thread receives `STATUS` and feeds the clock controller.
-- **Latency:** `kAudioDevicePropertyLatency` reports the jitter buffer target plus the G4's output buffering, so players delay video to match.
-- **Target address:** found with Bonjour, as described in "Choosing the receiver".
-- **Build:** a Makefile using the Xcode command-line tools (`clang`, `codesign`), ad hoc signed.
+Third-party code is vendored as git subtrees with upstream history, so local changes stay visible and upstream can still be merged.
 
 ## Risks and unknowns
 
-1. **Can the plug-in use the network and Bonjour from inside `coreaudiod`'s sandbox?** `AudioServerPlugIn.h` says a plug-in that uses network resources must set the `AudioServerPlugIn_Network` key to true. A 2012 report says sockets were still denied. Bonjour browsing goes through the mDNSResponder daemon, which the sandbox may block separately. **Answered 2026-12-01 on macOS 27.2.1:** with the key set, a plug-in loaded in `com.apple.audio.Core-Audio-Driver-Service.helper` created a UDP socket, sent to `127.0.0.1` (received) and to the Mac's LAN address (`sendto` succeeded), received a datagram on a bound port, and browsed Bonjour, with no sandbox denials. Delivery to another host is not yet observed. If any of this regresses, networking and Bonjour move to a helper process reached through `AudioServerPlugIn_MachServices` (QA1811), and this design is revisited.
-2. **Does an ad hoc signed plug-in load on Apple Silicon with the latest macOS?** Yes: an ad hoc signed bundle loaded on macOS 27.2.1 (2026-12-01).
-3. **Can the development machine reach the G4?** TCP to the G4 works. UDP from the development machine may not, so the test sender for step 6 runs on the modern Mac unless it does.
-4. **What latency does the G4's Sound Manager add?** Its output device buffers below our three buffers by an amount we don't know yet. Measured in step 5.
+1. **macOS may hold two RTSP connections open at once** (the first `OPTIONS` and the session). The server handles at least two.
+2. **The Sound Manager's output latency** below our buffers is unknown. It shifts every deadline by a constant, so it must be measured (plan step 6).
+3. **G4 performance** of RSA and ALAC is unmeasured. RSA runs twice per session at task time; ALAC must decode 352 frames in well under 8 ms.
+4. **Stalled event loop** delays RTSP replies. A sender might drop the session if a reply is very late.
+5. **Sync packet rate and the latency macOS uses** are not yet observed.
+6. **Apple may drop classic AirPlay** from its senders. There is no mitigation short of AirPlay 2, which is out of scope.
 
 ## Plan
 
 Each step ends in a check that either passes or tells us the design must change.
 
-1. **Sandbox spike (macOS).** A plug-in with no devices and the network key tries, from inside `coreaudiod`: sending UDP to `127.0.0.1` and to the Mac's LAN address, receiving UDP on a bound port, and browsing Bonjour for `_airplay._tcp`. *Check:* `nc -ul` receives the packets, a datagram sent to the bound port is logged, the browse logs the known AirPlay devices, and `log stream` shows no sandbox denials. On any failure, stop and redesign (risk 1). Passed 2026-12-01, except that the LAN copies were not seen by `nc`, which I believe locks onto the first sender; delivery to another host is confirmed in step 6.
-2. **Toolchain.** Build Retro68 for PowerPC with Universal Interfaces 3.4. *Check:* `LaunchAPPLServer.bin` is built with Open Transport support. Done 2026-12-01: it imports `OTClientLib` and `OTInetClientLib`.
-3. **G4 link.** Install LaunchAPPLServer on the G4 and allow the development machine to reach it. *Check:* `LaunchAPPL -e tcp` runs a hello-world on the G4 and its output comes back to the development machine.
-4. **Bonjour spike (G4).** Apple's responder, built with Retro68, advertises `_airbeige._udp` for two minutes, then deregisters. *Check:* `dns-sd -B _airbeige._udp` on the modern Mac lists the G4 under its File Sharing name, then shows it removed. Passed 2026-12-02: the G4 advertised as "Media G4" (its File Sharing name; "Macintosh" when that name is empty), and the Mac logged `Rmv` once the two-phase exit was used; all records were gone 26 ticks after `mDNS_StartExit`.
-5. **Sound Manager spike (G4).** Play a generated 1 kHz tone at 44.1 kHz 16-bit stereo through the three-buffer callback chain, and change the volume with `SetDefaultOutputVolume`. *Check:* a clean tone for 60 seconds with zero late callbacks counted, and the volume change shows in the Sound control panel. Passed 2026-12-02: clean to the ear; 2,581 callbacks, intervals 22.78–23.66 ms against a nominal 23.22 ms, no late callbacks, no queueing errors at interrupt time; the panel's slider moved with `SetDefaultOutputVolume`.
-6. **UDP receive (G4).** Add the Open Transport receiver and ring buffer. A test sender on the modern Mac streams a sine wave with the real protocol. *Check:* a clean tone for 10 minutes, and `STATUS` shows zero lost packets and zero underruns.
-7. **Shared protocol and controller.** `airbeige_protocol.h`, packing and unpacking, and the drift controller, with host unit tests. *Check:* the tests cover byte order on a little-endian host, and they show the controller settling the buffer fill from a simulated ±200 ppm offset within a bounded time without overshooting the ring.
-8. **Full plug-in.** Device, volume, mute, conversion, `AUDIO` and `STATE`, with the G4 found by Bonjour. *Check:* music played on the Mac comes out of the G4 with no address configured, and the volume keys change the G4's system volume.
-9. **Drift control.** Wire `STATUS` into the controller. *Check:* 2 hours of playback with zero underruns and overruns, with buffer fill logged and staying within ±10 ms of target.
-10. **Latency reporting.** *Check:* a lip-sync test video looks in sync, or, if a cable from the G4's line out to the Mac is available, the measured delay matches the reported latency within 10 ms.
+1. **Portable core with host tests.** Base64, RTSP request parsing and response building, SDP parsing, the challenge block, BearSSL wrappers, the clock model, the deadline and drift arithmetic, and the volume mapping. *Check:* host unit tests pass, including the challenge signature and OAEP decryption matching OpenSSL output for the same key, and the clock model recovering a simulated offset and ±200 ppm drift.
+2. **Crypto on the G4.** Build BearSSL and the wrappers with Retro68 and run the same test vectors on the G4. *Check:* identical signature and decrypted key, with timings logged; the device ID read from `fHWAddr`.
+3. **Challenge spike.** Bonjour `_raop._tcp` plus an RTSP server that answers `OPTIONS` and `ANNOUNCE`. *Check:* "Media G4" appears in the Mac's Sound › Output; starting playback gets past the challenge to an `ANNOUNCE` whose AES key decrypts to 16 bytes, logged on the G4.
+4. **Session and timing.** `SETUP`, `RECORD`, the three UDP ports, timing requests and sync packets. *Check:* the clock offset settles (logged), sync packets arrive, and the session stays up for 5 minutes.
+5. **Decode.** AES and ALAC on received packets into the ring. *Check:* no decode errors over 5 minutes, decode time per packet logged well under 8 ms, and a captured buffer matches the source audio when written out and compared on the Mac.
+6. **Playback.** The Sound Manager chain plays the ring at the computed deadlines; volume applied. *Check:* music from the Mac plays cleanly on the G4; the measured output latency is recorded; the volume control works within the agreed mapping.
+7. **Drift.** One-frame corrections. *Check:* 2 hours of playback with no audible glitches and the timing error logged within ±2 ms after settling; a lip-sync test video looks in sync.
+8. **Pause, seek, stop and loss.** `FLUSH`, `TEARDOWN`, resend requests. *Check:* pausing, seeking, skipping tracks and stopping behave correctly; with packets deliberately dropped, resends recover them.
+9. **Robustness.** Held menus, Finder copies, two senders in turn, an iPhone. *Check:* audio continues through a 10-second held menu; control resumes after; an iPhone plays.
 
-## AirPlay findings
+## Alternatives considered
 
-An AirPlay receiver on the modern Mac (shairport-sync relaying to the G4) was considered as a simpler sender and tested on 2026-12-01 with Homebrew shairport-sync 5.6.3, a classic-AirPlay-only build.
+**A HAL plug-in on the modern Mac** with a custom UDP protocol to a simple G4 player. It would give 50–80 ms latency, but needs software installed on the Mac and does not serve iPhones. Its risks were tested before this design was chosen: an ad hoc signed AudioServerPlugIn with `AudioServerPlugIn_Network` loads on macOS 27.2.1 in `com.apple.audio.Core-Audio-Driver-Service.helper` and can send and receive UDP and browse Bonjour. The full design is in commit `ead896b`.
 
-- macOS's own AirPlay Receiver (`ControlCenter`) holds port 5000, so shairport-sync needs `-p` to pick another port.
-- The receiver was advertised (visible to `dns-sd -B _raop._tcp`) and an iPhone played to it.
-- The same Mac never listed it in Sound › Output. Copies advertised with another hostname, with `127.0.0.1`, with a fresh device ID, and from another Mac pointing at this Mac's address were all hidden. A classic receiver running on another Mac was listed.
+**An AirPlay receiver on the modern Mac** relaying to the G4 was ruled out. Tested on 2026-12-01 with Homebrew shairport-sync 5.6.3 (classic only):
 
-So macOS hides any AirPlay receiver that resolves to one of its own addresses, which rules out AirPlay for the Mac's own audio. An AirPlay relay remains a working option for sending iPhone or other Macs' audio to the G4, as a second sender on the same protocol.
+- macOS's own AirPlay Receiver (`ControlCenter`) holds port 5000, so a second receiver needs another port.
+- The receiver was advertised and an iPhone played to it, but the same Mac never listed it in Sound › Output. Copies advertised with another hostname, with `127.0.0.1`, with a fresh device ID, and from another Mac pointing at this Mac's address were all hidden. A receiver running on another Mac was listed.
+- So macOS hides any AirPlay receiver that resolves to one of its own addresses.
+
+What macOS requires of a classic receiver, tested with proxy advertisements pointing at shairport-sync on another Mac:
+
+| Advertised | Result |
+|---|---|
+| IPv4 address only | macOS connects over IPv4 |
+| No encryption, PCM only | First `OPTIONS` only; no playback |
+| No encryption, ALAC allowed | "Can't connect" |
+| Encryption allowed, PCM only | First `OPTIONS` only; Music skips tracks, Spotify refuses |
+| Encryption and ALAC allowed | Plays, using encrypted ALAC |
 
 ## Spikes
 
-Throwaway experiments that settled the questions above. Their code is not kept.
+Throwaway experiments. Their code is not kept.
 
 | Spike | What it proved |
 |---|---|
-| HAL sandbox | A deviceless AudioServerPlugIn with `AudioServerPlugIn_Network` sends and receives UDP and browses Bonjour (plan step 1) |
-| G4 hello | LaunchAPPL round trip; the G4 runs Mac OS 9.2.2, Open Transport 2.8.3, Sound Manager 3.7.1 (plan step 3) |
-| G4 Bonjour | mDNSResponder-170 with its OS 9 layer advertises and says goodbye (plan step 4) |
-| G4 Sound Manager | Gapless callback-driven playback and system volume control (plan step 5) |
+| HAL sandbox | A deviceless AudioServerPlugIn with `AudioServerPlugIn_Network` sends and receives UDP and browses Bonjour |
+| G4 hello | LaunchAPPL round trip in under a second; the G4's OS, Open Transport and Sound Manager versions |
+| G4 Bonjour | mDNSResponder-170 with its OS 9 layer advertises under the File Sharing name and says goodbye with the two-phase exit |
+| G4 Sound Manager | Three 1,024-frame buffers refilled at interrupt time play gaplessly (60 s, 0 late callbacks, ±0.45 ms jitter); `SetDefaultOutputVolume` is the Sound control panel's volume |
 
 ## Out of scope for now
 
-Volume changes flowing back from the G4, low-latency use such as games, several old Macs playing at once, the AirPlay relay for other devices, and any user interface on the modern Mac.
+AirPlay 2, video and screen mirroring, metadata and cover art, remote control from the G4 (DACP), several senders at once, and any user interface beyond a status window.
