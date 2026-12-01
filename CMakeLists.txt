@@ -50,8 +50,10 @@ add_library(airbeige_core STATIC
 target_include_directories(airbeige_core PUBLIC src/core)
 target_link_libraries(airbeige_core PUBLIC bearssl m) # m: pow() in volume.c, on the host and the G4
 
-if(NOT CMAKE_SYSTEM_NAME MATCHES "Retro")
-    target_compile_options(airbeige_core PRIVATE -Wall -Wextra -Werror)
+target_compile_options(airbeige_core PRIVATE -Wall -Wextra -Werror)
+if(CMAKE_SYSTEM_NAME MATCHES "Retro")
+    add_subdirectory(tests/g4)
+else()
     enable_testing()
     add_subdirectory(tests)
 endif()
