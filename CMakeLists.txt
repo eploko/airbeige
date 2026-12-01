@@ -42,6 +42,8 @@ add_library(airbeige_core STATIC
     src/core/rtsp.c
     src/core/sdp.c
     src/core/clock.c
+    src/core/timeline.c
+    src/core/drift.c
     "${AIRBEIGE_KEY_C}"
 )
 target_include_directories(airbeige_core PUBLIC src/core)
