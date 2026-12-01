@@ -38,7 +38,16 @@ Update to APSL 2.0
 //#include <Files.h>	// OpenTransport.h requires this
 #include <OpenTransport.h>
 #include <OpenTptInternet.h>
+/* AirBeige: Universal Interfaces 3.4 define uid_t, gid_t and dev_t in
+   OpenTransportProtocol.h, which clashes with newlib under Retro68. Nothing
+   here uses them, so rename them while OpenTptClient.h is read. */
+#define uid_t OT_uid_t
+#define gid_t OT_gid_t
+#define dev_t OT_dev_t
 #include <OpenTptClient.h>
+#undef uid_t
+#undef gid_t
+#undef dev_t
 
 typedef enum
 	{
