@@ -127,6 +127,33 @@ static void converts_both_ways_consistently(void)
 	CHECK(ab_clock_remote_to_local(&clock, remote) - local <= 1);
 }
 
+/* The request must be what senders expect from shairport-sync: 80 D2 00 07
+   and zeros. A reply's two NTP times are what the clock model is fed. */
+static void builds_requests_and_reads_replies(void)
+{
+	static const uint8_t kExpected[AB_TIMING_PACKET_BYTES] = { 0x80, 0xD2, 0x00, 0x07 };
+	uint8_t pkt[AB_TIMING_PACKET_BYTES];
+	uint64_t received = 0, sent = 0;
+	int i;
+
+	memset(pkt, 0xAA, sizeof(pkt));
+	ab_timing_request(pkt);
+	CHECK_EQ_MEM(pkt, kExpected, AB_TIMING_PACKET_BYTES);
+
+	memset(pkt, 0, sizeof(pkt));
+	pkt[0] = 0x80; pkt[1] = 0xD3; pkt[3] = 0x07;
+	for (i = 0; i < 8; i++) { pkt[16 + i] = (uint8_t)(0x11 * (i + 1)); pkt[24 + i] = (uint8_t)(0x10 + i); }
+	CHECK_EQ_INT(ab_timing_reply(pkt, sizeof(pkt), &received, &sent), 1);
+	CHECK(received == 0x1122334455667788ull);
+	CHECK(sent == 0x1011121314151617ull);
+
+	/* Anything else on the timing port is not a reply. */
+	pkt[1] = 0xD2;
+	CHECK_EQ_INT(ab_timing_reply(pkt, sizeof(pkt), &received, &sent), 0);
+	pkt[1] = 0xD3;
+	CHECK_EQ_INT(ab_timing_reply(pkt, 31, &received, &sent), 0);
+}
+
 int main(void)
 {
 	RUN(converts_ntp_fixed_point_to_microseconds);
@@ -135,5 +162,6 @@ int main(void)
 	RUN(discards_very_slow_exchanges);
 	RUN(tracks_drift_between_the_clocks);
 	RUN(converts_both_ways_consistently);
+	RUN(builds_requests_and_reads_replies);
 	return check_failures;
 }

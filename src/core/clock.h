@@ -1,6 +1,7 @@
 #ifndef AIRBEIGE_CLOCK_H
 #define AIRBEIGE_CLOCK_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* Maps the receiver's clock to the sender's, from timing exchanges on the
@@ -50,6 +51,18 @@ void ab_clock_init(ab_clock *clock);
    Returns 1 if the sample was used, 0 if it was discarded. */
 int ab_clock_add_exchange(ab_clock *clock, int64_t local_sent_us, int64_t local_received_us,
 	uint64_t remote_received_ntp, uint64_t remote_sent_ntp);
+
+/* Timing port packets (shairport-sync rtp.c:582-650, 767-807). The receiver
+   asks; the sender answers with when it received the request and when it sent
+   the reply, both NTP. */
+#define AB_TIMING_PACKET_BYTES 32
+
+/* A request: 80 D2 00 07, then zeros (shairport-sync fills in no timestamps). */
+void ab_timing_request(uint8_t out[AB_TIMING_PACKET_BYTES]);
+
+/* Reads a reply (packet[1] == 0xD3, 32 bytes). Returns 1 if it is one. */
+int ab_timing_reply(const uint8_t *packet, size_t len, uint64_t *remote_received_ntp,
+	uint64_t *remote_sent_ntp);
 
 /* Conversions using the published estimate. Only meaningful once valid. */
 int64_t ab_clock_local_to_remote(const ab_clock *clock, int64_t local_us);

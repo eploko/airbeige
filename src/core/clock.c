@@ -111,3 +111,28 @@ int64_t ab_clock_remote_to_local(const ab_clock *clock, int64_t remote_us)
 	local = remote_us - OffsetAt(clock, local);
 	return remote_us - OffsetAt(clock, local);
 }
+
+static uint64_t Be64(const uint8_t *p)
+{
+	uint64_t v = 0;
+	int i;
+	for (i = 0; i < 8; i++) v = (v << 8) | p[i];
+	return v;
+}
+
+void ab_timing_request(uint8_t out[AB_TIMING_PACKET_BYTES])
+{
+	memset(out, 0, AB_TIMING_PACKET_BYTES);
+	out[0] = 0x80;
+	out[1] = 0xD2;
+	out[3] = 0x07;
+}
+
+int ab_timing_reply(const uint8_t *packet, size_t len, uint64_t *remote_received_ntp,
+	uint64_t *remote_sent_ntp)
+{
+	if (len < AB_TIMING_PACKET_BYTES || packet[1] != 0xD3) return 0;
+	*remote_received_ntp = Be64(packet + 16);
+	*remote_sent_ntp = Be64(packet + 24);
+	return 1;
+}

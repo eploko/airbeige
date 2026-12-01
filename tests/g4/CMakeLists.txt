@@ -1,6 +1,6 @@
 # G4 builds of the host tests: the same sources, run on big-endian PowerPC
 # under Mac OS 9 through LaunchAPPL. Results come back in the "out" file.
-set(HOST_TESTS test_base64 test_crypto test_rtsp test_sdp test_clock test_timeline test_volume test_session)
+set(HOST_TESTS test_base64 test_crypto test_rtsp test_sdp test_clock test_timeline test_volume test_session test_queue)
 set(G4_TEST_SOURCES run_all.c)
 foreach(test ${HOST_TESTS})
     set(source "${CMAKE_SOURCE_DIR}/tests/${test}.c")

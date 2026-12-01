@@ -9,7 +9,9 @@
 /* The receiver's side of an RTSP conversation, independent of how bytes
    travel. The OS 9 layer feeds it parsed requests and sends back the replies;
    this file decides what to answer, following shairport-sync 5.6.3
-   (rtsp.c:3739-3809, 3449-3712, 2281-2310). Uses RSA: task time on the G4. */
+   (rtsp.c:3739-3809, 3449-3712, 3080-3215, 993-1030, 3356-3447, 2281-2403).
+   Afterwards the OS layer reads the session's fields to act on what changed.
+   Uses RSA: task time on the G4. */
 
 typedef struct {
 	int announced;               /* a stream has been described and its key recovered */
@@ -23,14 +25,32 @@ typedef struct {
 	int airplay_version;         /* from the ANNOUNCE User-Agent; 0 if unknown */
 } ab_stream;
 
+/* The receiver's UDP ports, offered to the sender in the SETUP reply. */
+typedef struct {
+	uint16_t audio;
+	uint16_t control;
+	uint16_t timing;
+} ab_ports;
+
 typedef struct {
 	uint8_t ipv4[4];             /* this receiver's address, as signed in Apple-Response */
 	uint8_t device_id[6];        /* the prefix of its Bonjour name */
+	ab_ports ports;
 	ab_stream stream;
+	/* Set by SETUP: where the sender listens for control and timing packets. */
+	int setup;
+	uint16_t sender_control_port;
+	uint16_t sender_timing_port;
+	int recording;               /* set by RECORD */
+	int volume_set;              /* a SET_PARAMETER volume arrived; the OS layer applies and clears it */
+	int32_t volume_cdb;          /* hundredths of a decibel, as sent */
+	int flush_pending;           /* a FLUSH arrived; the OS layer acts and clears it */
+	uint32_t flush_rtptime;      /* from its RTP-Info, if any */
 	int close_after_reply;       /* set by TEARDOWN */
 } ab_session;
 
-void ab_session_init(ab_session *session, const uint8_t ipv4[4], const uint8_t device_id[6]);
+void ab_session_init(ab_session *session, const uint8_t ipv4[4], const uint8_t device_id[6],
+	const ab_ports *ports);
 
 /* Answers one request into out. Returns the reply length, or 0 if the reply
    did not fit (the caller should then drop the connection). Any request

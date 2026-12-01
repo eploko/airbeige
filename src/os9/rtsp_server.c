@@ -23,6 +23,7 @@ typedef struct {
 static EndpointRef gListener = kOTInvalidEndpointRef;
 static Connection gConnections[MAX_CONNECTIONS];
 static uint8_t gIpv4[4], gDeviceId[6];
+static ab_ports gPorts;
 static int gNextNumber = 1;
 
 static const char *MethodName(ab_rtsp_method m)
@@ -149,7 +150,7 @@ static void Accept(void)
 	c->ep = ep;
 	c->len = 0;
 	c->number = gNextNumber++;
-	ab_session_init(&c->session, gIpv4, gDeviceId);
+	ab_session_init(&c->session, gIpv4, gDeviceId, &gPorts);
 	ab_log("RTSP %d: connection from %d.%d.%d.%d", c->number,
 		(int)(peer.fHost >> 24) & 255, (int)(peer.fHost >> 16) & 255, (int)(peer.fHost >> 8) & 255, (int)peer.fHost & 255);
 }
@@ -189,7 +190,8 @@ static void Poll(Connection *c)
 	}
 }
 
-int ab_rtsp_server_start(uint16_t port, const uint8_t ipv4[4], const uint8_t device_id[6])
+int ab_rtsp_server_start(uint16_t port, const uint8_t ipv4[4], const uint8_t device_id[6],
+	const ab_ports *udp_ports)
 {
 	InetAddress addr;
 	TBind req;
@@ -198,6 +200,7 @@ int ab_rtsp_server_start(uint16_t port, const uint8_t ipv4[4], const uint8_t dev
 
 	memcpy(gIpv4, ipv4, 4);
 	memcpy(gDeviceId, device_id, 6);
+	gPorts = *udp_ports;
 	for (i = 0; i < MAX_CONNECTIONS; i++) gConnections[i].ep = kOTInvalidEndpointRef;
 
 	/* tilisten queues incoming connections so they can be accepted one at a time. */

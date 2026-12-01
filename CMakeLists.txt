@@ -51,6 +51,7 @@ add_library(airbeige_core STATIC
     src/core/drift.c
     src/core/volume.c
     src/core/session.c
+    src/core/queue.c
     "${AIRBEIGE_KEY_C}"
 )
 target_include_directories(airbeige_core PUBLIC src/core)

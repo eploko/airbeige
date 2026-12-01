@@ -8,7 +8,11 @@
    requests are answered by ab_session_handle. Open Transport must be
    initialised. */
 
-int ab_rtsp_server_start(uint16_t port, const uint8_t ipv4[4], const uint8_t device_id[6]);
+#include "session.h"
+
+/* udp_ports are the receiver's audio, control and timing ports, offered in SETUP. */
+int ab_rtsp_server_start(uint16_t port, const uint8_t ipv4[4], const uint8_t device_id[6],
+	const ab_ports *udp_ports);
 void ab_rtsp_server_idle(void);
 void ab_rtsp_server_stop(void);
 

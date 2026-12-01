@@ -15,6 +15,7 @@
 #endif
 
 #define RTSP_PORT 5000
+static const ab_ports kUdpPorts = { 6000, 6001, 6002 }; /* audio, control, timing */
 
 static int QuitRequested(const EventRecord *e)
 {
@@ -44,7 +45,7 @@ int main(void)
 	ab_log("Address %d.%d.%d.%d, device ID %02X%02X%02X%02X%02X%02X",
 		ipv4[0], ipv4[1], ipv4[2], ipv4[3], mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-	if (ab_rtsp_server_start(RTSP_PORT, ipv4, mac) && ab_bonjour_start()) {
+	if (ab_rtsp_server_start(RTSP_PORT, ipv4, mac, &kUdpPorts) && ab_bonjour_start()) {
 		start = TickCount();
 		for (;;) {
 			if (WaitNextEvent(everyEvent, &e, 1, NULL) && QuitRequested(&e)) break;

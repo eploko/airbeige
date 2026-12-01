@@ -6,6 +6,7 @@
 
 static const uint8_t kIp[4] = { 192, 0, 2, 149 };
 static const uint8_t kId[6] = { 0x00, 0x03, 0x93, 0x12, 0x34, 0x56 };
+static const ab_ports kPorts = { 6000, 6001, 6002 };
 
 static int Handle(ab_session *s, const char *text, char *out, size_t cap)
 {
@@ -45,7 +46,7 @@ static void answers_the_macos_challenge(void)
 	size_t len;
 	uint8_t sig[AB_RSA_BYTES], data[AB_RSA_BYTES], challenge[16];
 
-	ab_session_init(&s, kIp, kId);
+	ab_session_init(&s, kIp, kId, &kPorts);
 	CHECK(Handle(&s, kOptions, reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
 	CHECK(strstr(reply, "\r\nCSeq: 3\r\n") != NULL);
@@ -70,7 +71,7 @@ static void answers_a_plain_options_without_a_signature(void)
 {
 	ab_session s;
 	char reply[1024];
-	ab_session_init(&s, kIp, kId);
+	ab_session_init(&s, kIp, kId, &kPorts);
 	CHECK(Handle(&s, "OPTIONS * RTSP/1.0\r\nCSeq: 0\r\nUser-Agent: AirPlay/1005.13.5\r\n\r\n", reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
 	CHECK(strstr(reply, "Apple-Response") == NULL);
@@ -91,7 +92,7 @@ static void accepts_the_macos_announce(void)
 	char request[2048], reply[512];
 	uint8_t iv[16];
 
-	ab_session_init(&s, kIp, kId);
+	ab_session_init(&s, kIp, kId, &kPorts);
 	BuildAnnounce(request, sizeof(request), kMacAnnounceSdp);
 	CHECK(Handle(&s, request, reply, sizeof(reply)) > 0);
 	memset(request, 0, sizeof(request));
@@ -120,7 +121,7 @@ static void refuses_an_announce_whose_key_does_not_decrypt(void)
 	memcpy(sdp, kMacAnnounceSdp, sizeof(sdp));
 	key = strstr(sdp, "a=rsaaeskey:") + 12;
 	key[5] = key[5] == 'A' ? 'B' : 'A';
-	ab_session_init(&s, kIp, kId);
+	ab_session_init(&s, kIp, kId, &kPorts);
 	BuildAnnounce(request, sizeof(request), sdp);
 	CHECK(Handle(&s, request, reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 456 ", 13) == 0);
@@ -132,8 +133,10 @@ static void tears_down(void)
 {
 	ab_session s;
 	char reply[512];
-	ab_session_init(&s, kIp, kId);
+	ab_session_init(&s, kIp, kId, &kPorts);
 	s.stream.announced = 1;
+	s.setup = 1;
+	s.recording = 1;
 	CHECK(Handle(&s, "TEARDOWN rtsp://192.0.2.149/1 RTSP/1.0\r\nCSeq: 12\r\n\r\n", reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
 	CHECK(strstr(reply, "\r\nConnection: close\r\n") != NULL);
@@ -141,12 +144,104 @@ static void tears_down(void)
 	CHECK_EQ_INT(s.stream.announced, 0);
 }
 
-/* Methods not handled yet get 501 with their CSeq, so the sender can match it. */
+static void Announced(ab_session *s)
+{
+	char request[2048], reply[512];
+	ab_session_init(s, kIp, kId, &kPorts);
+	BuildAnnounce(request, sizeof(request), kMacAnnounceSdp);
+	Handle(s, request, reply, sizeof(reply));
+}
+
+/* SETUP is where the two sides swap UDP ports. The sender's come from its
+   Transport header (macOS's real one here); the reply must offer ours, or
+   audio, sync and timing packets have nowhere to go. */
+static void sets_up_with_the_macos_transport(void)
+{
+	ab_session s;
+	char request[512], reply[512];
+	Announced(&s);
+	snprintf(request, sizeof(request), "SETUP rtsp://192.0.2.149/1 RTSP/1.0\r\nTransport: %s\r\nCSeq: 5\r\n\r\n",
+		kMacSetupTransport);
+	CHECK(Handle(&s, request, reply, sizeof(reply)) > 0);
+	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
+	CHECK(strstr(reply, "\r\nTransport: RTP/AVP/UDP;unicast;interleaved=0-1;mode=record;"
+		"control_port=6001;timing_port=6002;server_port=6000\r\n") != NULL);
+	CHECK(strstr(reply, "\r\nSession: 1\r\n") != NULL);
+	CHECK_EQ_INT(s.setup, 1);
+	CHECK_EQ_INT(s.sender_control_port, 60814);
+	CHECK_EQ_INT(s.sender_timing_port, 55381);
+}
+
+/* Without a described stream, or without the sender's ports, there is nothing
+   to set up: 451, as shairport-sync answers. */
+static void refuses_setup_out_of_order_or_without_ports(void)
+{
+	ab_session s;
+	char reply[512];
+	ab_session_init(&s, kIp, kId, &kPorts);
+	CHECK(Handle(&s, "SETUP * RTSP/1.0\r\nTransport: RTP/AVP/UDP;control_port=1;timing_port=2\r\nCSeq: 5\r\n\r\n",
+		reply, sizeof(reply)) > 0);
+	CHECK(strncmp(reply, "RTSP/1.0 451 ", 13) == 0);
+	Announced(&s);
+	CHECK(Handle(&s, "SETUP * RTSP/1.0\r\nTransport: RTP/AVP/UDP;unicast;mode=record\r\nCSeq: 5\r\n\r\n",
+		reply, sizeof(reply)) > 0);
+	CHECK(strncmp(reply, "RTSP/1.0 451 ", 13) == 0);
+	CHECK_EQ_INT(s.setup, 0);
+}
+
+/* RECORD starts the session; shairport-sync answers Audio-Latency: 11025,
+   which macOS adds to its own figure to reach the 2 s it uses. */
+static void starts_recording(void)
+{
+	ab_session s;
+	char reply[512];
+	Announced(&s);
+	CHECK(Handle(&s, "RECORD * RTSP/1.0\r\nCSeq: 6\r\nRTP-Info: seq=1;rtptime=2\r\n\r\n", reply, sizeof(reply)) > 0);
+	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
+	CHECK(strstr(reply, "\r\nAudio-Latency: 11025\r\n") != NULL);
+	CHECK_EQ_INT(s.recording, 1);
+}
+
+/* The volume macOS sends is kept for the OS layer to apply; any other
+   SET_PARAMETER (progress, say) is accepted and changes nothing. */
+static void keeps_the_volume_macos_sends(void)
+{
+	ab_session s;
+	char request[256], reply[512];
+	static const char kBody[] = "volume: -20.000000\r\n";
+	Announced(&s);
+	snprintf(request, sizeof(request), "SET_PARAMETER * RTSP/1.0\r\nContent-Length: %lu\r\n"
+		"Content-Type: text/parameters\r\nCSeq: 7\r\n\r\n%s", (unsigned long)strlen(kBody), kBody);
+	CHECK(Handle(&s, request, reply, sizeof(reply)) > 0);
+	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
+	CHECK_EQ_INT(s.volume_set, 1);
+	CHECK_EQ_INT(s.volume_cdb, -2000);
+	s.volume_set = 0;
+	CHECK(Handle(&s, "SET_PARAMETER * RTSP/1.0\r\nContent-Length: 17\r\nCSeq: 8\r\n\r\nprogress: 1/2/3\r\n",
+		reply, sizeof(reply)) > 0);
+	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
+	CHECK_EQ_INT(s.volume_set, 0);
+}
+
+/* FLUSH carries the RTP time to discard up to (macOS's real RTP-Info here). */
+static void records_a_flush(void)
+{
+	ab_session s;
+	char request[256], reply[512];
+	Announced(&s);
+	snprintf(request, sizeof(request), "FLUSH * RTSP/1.0\r\nRTP-Info: %s\r\nCSeq: 9\r\n\r\n", kMacFlushRtpInfo);
+	CHECK(Handle(&s, request, reply, sizeof(reply)) > 0);
+	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
+	CHECK_EQ_INT(s.flush_pending, 1);
+	CHECK_EQ_INT(s.flush_rtptime, 1150881518u);
+}
+
+/* Methods not handled get 501 with their CSeq, so the sender can match it. */
 static void answers_unhandled_methods_with_501(void)
 {
 	ab_session s;
 	char reply[512];
-	ab_session_init(&s, kIp, kId);
+	ab_session_init(&s, kIp, kId, &kPorts);
 	CHECK(Handle(&s, "PAUSE * RTSP/1.0\r\nCSeq: 5\r\n\r\n", reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 501 Not Implemented\r\n", 30) == 0);
 	CHECK(strstr(reply, "\r\nCSeq: 5\r\n") != NULL);
@@ -194,6 +289,11 @@ int main(void)
 	RUN(answers_a_plain_options_without_a_signature);
 	RUN(accepts_the_macos_announce);
 	RUN(refuses_an_announce_whose_key_does_not_decrypt);
+	RUN(sets_up_with_the_macos_transport);
+	RUN(refuses_setup_out_of_order_or_without_ports);
+	RUN(starts_recording);
+	RUN(keeps_the_volume_macos_sends);
+	RUN(records_a_flush);
 	RUN(tears_down);
 	RUN(answers_unhandled_methods_with_501);
 	RUN(names_the_service_after_the_device_id);

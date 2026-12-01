@@ -1,9 +1,11 @@
 #include "session.h"
 
+#include <stdio.h>
 #include <string.h>
 #include "airplay_crypto.h"
 #include "base64.h"
 #include "timeline.h"
+#include "volume.h"
 
 static const char kPublic[] =
 	"ANNOUNCE, SETUP, RECORD, PAUSE, FLUSH, TEARDOWN, OPTIONS, GET_PARAMETER, SET_PARAMETER";
@@ -16,11 +18,40 @@ static const char *const kTxt[] = {
 	"sf=0x4", "pw=false"
 };
 
-void ab_session_init(ab_session *session, const uint8_t ipv4[4], const uint8_t device_id[6])
+void ab_session_init(ab_session *session, const uint8_t ipv4[4], const uint8_t device_id[6],
+	const ab_ports *ports)
 {
 	memset(session, 0, sizeof(*session));
 	memcpy(session->ipv4, ipv4, 4);
 	memcpy(session->device_id, device_id, 6);
+	session->ports = *ports;
+}
+
+/* SETUP: the sender names its control and timing ports in Transport; we
+   answer with ours. Needs an ANNOUNCE first (shairport-sync rtsp.c:3080-3215). */
+static int Setup(ab_session *session, const ab_rtsp_request *req)
+{
+	ab_span transport;
+	uint32_t control, timing;
+
+	if (!session->stream.announced) return 451;
+	if (!ab_rtsp_header(req, "Transport", &transport)
+		|| !ab_rtsp_uint_param(transport, "control_port=", &control)
+		|| !ab_rtsp_uint_param(transport, "timing_port=", &timing)
+		|| control == 0 || control > 65535 || timing == 0 || timing > 65535) return 451;
+	session->sender_control_port = (uint16_t)control;
+	session->sender_timing_port = (uint16_t)timing;
+	session->setup = 1;
+	return 200;
+}
+
+static void Flush(ab_session *session, const ab_rtsp_request *req)
+{
+	ab_span rtp_info;
+	uint32_t rtptime = 0;
+	if (ab_rtsp_header(req, "RTP-Info", &rtp_info)) ab_rtsp_uint_param(rtp_info, "rtptime=", &rtptime);
+	session->flush_rtptime = rtptime;
+	session->flush_pending = 1;
 }
 
 /* ANNOUNCE: describe the stream and hand over its key. Returns the status code. */
@@ -70,8 +101,41 @@ size_t ab_session_handle(ab_session *session, const ab_rtsp_request *req, char *
 		code = Announce(session, req);
 		ab_rtsp_response_begin(&resp, out, cap, code, req, response);
 		return ab_rtsp_response_finish(&resp, NULL, 0);
+	case AB_RTSP_SETUP:
+		code = Setup(session, req);
+		ab_rtsp_response_begin(&resp, out, cap, code, req, response);
+		if (code == 200) {
+			char transport[160];
+			snprintf(transport, sizeof(transport),
+				"RTP/AVP/UDP;unicast;interleaved=0-1;mode=record;control_port=%u;timing_port=%u;server_port=%u",
+				session->ports.control, session->ports.timing, session->ports.audio);
+			ab_rtsp_response_header(&resp, "Transport", transport);
+			ab_rtsp_response_header(&resp, "Session", "1");
+		}
+		return ab_rtsp_response_finish(&resp, NULL, 0);
+	case AB_RTSP_RECORD:
+		code = session->stream.announced ? 200 : 451;
+		if (code == 200) session->recording = 1;
+		ab_rtsp_response_begin(&resp, out, cap, code, req, response);
+		/* shairport-sync's figure; the sender adds its own latency to it. */
+		if (code == 200) ab_rtsp_response_header(&resp, "Audio-Latency", "11025");
+		return ab_rtsp_response_finish(&resp, NULL, 0);
+	case AB_RTSP_SET_PARAMETER:
+		if (ab_volume_parse(req->body, &session->volume_cdb)) session->volume_set = 1;
+		ab_rtsp_response_begin(&resp, out, cap, 200, req, response);
+		return ab_rtsp_response_finish(&resp, NULL, 0);
+	case AB_RTSP_GET_PARAMETER:
+		ab_rtsp_response_begin(&resp, out, cap, 200, req, response);
+		return ab_rtsp_response_finish(&resp, NULL, 0);
+	case AB_RTSP_FLUSH:
+		code = session->stream.announced ? 200 : 451;
+		if (code == 200) Flush(session, req);
+		ab_rtsp_response_begin(&resp, out, cap, code, req, response);
+		return ab_rtsp_response_finish(&resp, NULL, 0);
 	case AB_RTSP_TEARDOWN:
 		session->stream.announced = 0;
+		session->setup = 0;
+		session->recording = 0;
 		session->close_after_reply = 1;
 		ab_rtsp_response_begin(&resp, out, cap, 200, req, response);
 		ab_rtsp_response_header(&resp, "Connection", "close");
