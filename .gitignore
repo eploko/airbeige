@@ -1,0 +1,4 @@
+# Apple's MPW 3.5 Golden Master disk image (source of the Universal Interfaces).
+# Its licence does not allow redistribution, so it must never be committed.
+mpw-gm.img*
+MPW-GM.img*
