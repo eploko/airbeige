@@ -4,7 +4,9 @@
 #include <Files.h> /* Universal Interfaces 3.4: before OpenTransportProviders.h */
 #include <OpenTransport.h>
 #include <OpenTransportProviders.h>
+#include <Sound.h>
 #include "log.h"
+#include "playback.h"
 #include "rtp.h"
 #include "volume.h"
 #include "rtsp.h"
@@ -53,14 +55,30 @@ static int StatusLength(const char *reply)
 	return n;
 }
 
+/* The UDP side and playback run for one connection's session at a time. */
+static void StopStreaming(Connection *c)
+{
+	ab_playback_stop();
+	ab_rtp_stop();
+	c->streaming = 0;
+}
+
+static void StartStreaming(Connection *c)
+{
+	ab_session *s = &c->session;
+	int i;
+	for (i = 0; i < MAX_CONNECTIONS; i++)
+		if (gConnections[i].streaming) StopStreaming(&gConnections[i]);
+	ab_rtp_start(c->peer, s->sender_control_port, s->sender_timing_port, &s->stream);
+	ab_playback_start();
+	c->streaming = 1;
+}
+
 static void Close(Connection *c, const char *why)
 {
 	if (c->ep == kOTInvalidEndpointRef) return;
 	ab_log("RTSP %d: closed (%s)", c->number, why);
-	if (c->streaming) {
-		ab_rtp_stop();
-		c->streaming = 0;
-	}
+	if (c->streaming) StopStreaming(c);
 	OTCloseProvider(c->ep);
 	c->ep = kOTInvalidEndpointRef;
 	c->len = 0;
@@ -91,24 +109,14 @@ static void LogStream(const ab_stream *s)
 static void AfterRequest(Connection *c, const ab_rtsp_request *req)
 {
 	ab_session *s = &c->session;
-	if (req->method == AB_RTSP_RECORD && s->recording && s->setup && !c->streaming) {
-		int i;
-		for (i = 0; i < MAX_CONNECTIONS; i++)
-			if (gConnections[i].streaming) {
-				ab_rtp_stop();
-				gConnections[i].streaming = 0;
-			}
-		ab_rtp_start(c->peer, s->sender_control_port, s->sender_timing_port, &s->stream);
-		c->streaming = 1;
-	}
-	if (req->method == AB_RTSP_TEARDOWN && c->streaming) {
-		ab_rtp_stop();
-		c->streaming = 0;
-	}
+	if (req->method == AB_RTSP_RECORD && s->recording && s->setup && !c->streaming) StartStreaming(c);
+	if (req->method == AB_RTSP_TEARDOWN && c->streaming) StopStreaming(c);
 	if (s->volume_set) {
 		long cdb = (long)s->volume_cdb;
-		ab_log("Volume: %s%ld.%02ld dB requested (level %u; not applied yet)", cdb < 0 ? "-" : "",
-			(cdb < 0 ? -cdb : cdb) / 100, (cdb < 0 ? -cdb : cdb) % 100, ab_volume_level(s->volume_cdb));
+		uint16_t level = ab_volume_level(s->volume_cdb);
+		OSErr err = SetDefaultOutputVolume(((long)level << 16) | level);
+		ab_log("Volume: %s%ld.%02ld dB -> system volume %u/256%s", cdb < 0 ? "-" : "",
+			(cdb < 0 ? -cdb : cdb) / 100, (cdb < 0 ? -cdb : cdb) % 100, level, err ? " (failed)" : "");
 		s->volume_set = 0;
 	}
 	if (s->flush_pending) {

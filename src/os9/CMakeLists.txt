@@ -33,6 +33,7 @@ add_application(AirBeige CONSOLE
     bonjour.c
     rtsp_server.c
     rtp.c
+    playback.c
     size.r)
 target_compile_definitions(AirBeige PRIVATE
     AIRBEIGE_RUN_SECONDS=${AIRBEIGE_RUN_SECONDS}
@@ -40,4 +41,4 @@ target_compile_definitions(AirBeige PRIVATE
 target_compile_options(AirBeige PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(AirBeige airbeige_core mdns
     -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib
-    -lOpenTptUtilsAppPPC -lOpenTransportUtilLib -lUnicodeConverter -lTextCommon)
+    -lOpenTptUtilsAppPPC -lOpenTransportUtilLib -lUnicodeConverter -lTextCommon -lSoundLib)

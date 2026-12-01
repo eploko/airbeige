@@ -27,6 +27,9 @@
 #include "log.h"
 #include "netinfo.h"
 #include "rtp.h"
+#ifdef PLAYBACK_TEST
+#include "playback.h"
+#endif
 
 #define RUN_SECONDS 60
 #define DRIFT_PPM 100
@@ -198,6 +201,7 @@ int main(void)
 	uint8_t ipv4[4], mac[6], packet[12 + MAX_PACKET];
 	static int16_t played[FRAMES_PER_PACKET * 2];
 	uint32_t play_packet = 0, compared = 0, mismatched = 0, missing = 0;
+	int range_reset = 0;
 	ab_stream stream;
 	ab_rtp_stats st;
 	EventRecord e;
@@ -238,6 +242,11 @@ int main(void)
 	stream.airplay_version = 1005;
 	gStartLocal = NowUs();
 	ab_rtp_start(ipv4, kSenderControl, kSenderTiming, &stream);
+#ifdef PLAYBACK_TEST
+	/* Play the ring through the Sound Manager, channel muted: the G4 makes no sound. */
+	if (!ab_playback_start()) { ab_log("FAIL could not start playback"); ab_log_close(); return 1; }
+	ab_playback_set_channel_volume(0);
+#endif
 
 	next_sync = gStartLocal;
 	for (;;) {
@@ -267,6 +276,9 @@ int main(void)
 			audio_sent++;
 			seq++;
 		}
+#ifdef PLAYBACK_TEST
+		if (!range_reset && now - gStartLocal >= 20000000) { ab_playback_reset_range(); range_reset = 1; }
+#else
 		/* Play the ring about a second behind the newest packet and compare. */
 		while (play_packet + LOOP_PACKETS < audio_sent) {
 			uint32_t real = ab_rtp_read(RTP_BASE + play_packet * FRAMES_PER_PACKET, FRAMES_PER_PACKET, played);
@@ -275,6 +287,7 @@ int main(void)
 			else compared++;
 			play_packet++;
 		}
+#endif
 	}
 
 	now = NowUs();
@@ -298,9 +311,29 @@ int main(void)
 	snprintf(line, sizeof(line), "decoded %lu packets, %lu errors, %lu refused by the ring",
 		(unsigned long)st.decoded, (unsigned long)st.decode_errors, (unsigned long)st.refused);
 	Check(st.decode_errors == 0 && st.refused == 0 && st.decoded + 2 >= audio_sent, line);
+#ifdef PLAYBACK_TEST
+	{
+		ab_playback_stats ps;
+		ab_playback_get_stats(&ps);
+		snprintf(line, sizeof(line), "playback: %lu buffers, %lu waiting for a schedule, queue error %ld",
+			(unsigned long)ps.buffers, (unsigned long)ps.waiting_buffers, (long)ps.queue_error);
+		Check(ps.buffers > (RUN_SECONDS - 1) * 43 && ps.queue_error == 0, line);
+		snprintf(line, sizeof(line), "silence while playing: %lu frames (want under 2.5 s, the 2 s latency's start-up)",
+			(unsigned long)ps.silent_frames);
+		Check(ps.silent_frames < 110250, line);
+		snprintf(line, sizeof(line), "lateness after 20 s: %ld..%ld us (want within +-3000), last %ld",
+			(long)ps.lateness_min_us, (long)ps.lateness_max_us, (long)ps.last_lateness_us);
+		Check(ps.lateness_min_us > -3000 && ps.lateness_max_us < 3000, line);
+		snprintf(line, sizeof(line), "drift: %lu frames dropped, %lu repeated, %lu resyncs",
+			(unsigned long)ps.dropped_frames, (unsigned long)ps.repeated_frames, (unsigned long)ps.resyncs);
+		Check(ps.resyncs == 0 && ps.dropped_frames + ps.repeated_frames < 1000, line);
+		ab_playback_stop();
+	}
+#else
 	snprintf(line, sizeof(line), "played back %lu packets bit-exact, %lu mismatched, %lu missing",
 		(unsigned long)compared, (unsigned long)mismatched, (unsigned long)missing);
 	Check(compared >= (RUN_SECONDS - 2) * 125 && mismatched == 0 && missing == 0, line);
+#endif
 	snprintf(line, sizeof(line), "decode time per packet: %lu us average, %lu us worst (packets every 7982 us)",
 		(unsigned long)st.decode_us_average, (unsigned long)st.decode_us_max);
 	Check(st.decode_us_max < 4000, line);

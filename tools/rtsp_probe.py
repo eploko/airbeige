@@ -4,12 +4,13 @@
 Sends the OPTIONS with Apple-Challenge and then the ANNOUNCE that macOS sent in
 the session recorded in tests/vectors_macos27.h, on one connection, the way a
 sender would. With --session it continues with macOS's SETUP, then RECORD, a
-volume SET_PARAMETER, a pause of a few seconds and TEARDOWN. No audio is sent.
+pause of a few seconds and TEARDOWN; --volume adds macOS's SET_PARAMETER for
+-20 dB, which changes the receiver's system volume. No audio is sent.
 Retries the connection for up to 30 s while the receiver starts. Behind a
 proxy that accepts connections on the receiver's behalf, retrying cannot
 tell; --wait N first sleeps N seconds instead.
 
-Usage: rtsp_probe.py [--session] [--wait N] <host> [port]
+Usage: rtsp_probe.py [--session [--volume]] [--wait N] <host> [port]
 """
 import pathlib
 import re
@@ -59,7 +60,8 @@ def connect(host, port):
 def main():
     args = sys.argv[1:]
     session = "--session" in args
-    args = [a for a in args if a != "--session"]
+    with_volume = "--volume" in args
+    args = [a for a in args if a not in ("--session", "--volume")]
     if "--wait" in args:
         i = args.index("--wait")
         time.sleep(float(args[i + 1]))
@@ -82,8 +84,12 @@ def main():
         requests += [
             f"SETUP rtsp://{host}/1 RTSP/1.0\r\nTransport: {transport}\r\nCSeq: 5\r\n\r\n",
             f"RECORD rtsp://{host}/1 RTSP/1.0\r\nCSeq: 6\r\nRTP-Info: seq=5518;rtptime=1150881518\r\n\r\n",
-            f"SET_PARAMETER rtsp://{host}/1 RTSP/1.0\r\nContent-Length: {len(volume)}\r\n"
-            f"Content-Type: text/parameters\r\nCSeq: 7\r\n\r\n{volume}",
+        ]
+        if with_volume:
+            requests.append(
+                f"SET_PARAMETER rtsp://{host}/1 RTSP/1.0\r\nContent-Length: {len(volume)}\r\n"
+                f"Content-Type: text/parameters\r\nCSeq: 7\r\n\r\n{volume}")
+        requests += [
             None,
             f"TEARDOWN rtsp://{host}/1 RTSP/1.0\r\nCSeq: 8\r\n\r\n",
         ]

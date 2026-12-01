@@ -26,3 +26,16 @@ add_application(AirBeigeG4Loopback CONSOLE
     "${CMAKE_SOURCE_DIR}/src/os9/size.r")
 target_include_directories(AirBeigeG4Loopback PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
 target_link_libraries(AirBeigeG4Loopback airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib)
+
+# The same, playing the ring through the Sound Manager (muted) at the deadlines.
+add_application(AirBeigeG4Playback CONSOLE
+    loopback.c
+    "${CMAKE_SOURCE_DIR}/tests/alac_encode.cpp"
+    "${CMAKE_SOURCE_DIR}/src/os9/rtp.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/playback.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/netinfo.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/size.r")
+target_compile_definitions(AirBeigeG4Playback PRIVATE PLAYBACK_TEST)
+target_include_directories(AirBeigeG4Playback PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
+target_link_libraries(AirBeigeG4Playback airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib -lSoundLib)

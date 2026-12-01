@@ -2,7 +2,9 @@
 #define AIRBEIGE_RTP_H
 
 #include <stdint.h>
+#include "clock.h"
 #include "session.h"
+#include "timeline.h"
 
 /* The UDP side of a session: audio, control (sync) and timing endpoints with
    Open Transport notifiers, the timing exchange that feeds the clock model,
@@ -37,6 +39,18 @@ typedef struct {
 } ab_rtp_stats;
 
 void ab_rtp_get_stats(ab_rtp_stats *stats);
+
+/* What playback needs to know when a frame is due: copied to interrupt time
+   as a whole. */
+typedef struct {
+	ab_clock_estimate clock;
+	ab_timeline timeline;
+} ab_schedule;
+
+/* Any context: the latest schedule, published by the event loop as two copies
+   and an index, so an interrupt never sees one half-updated. Returns 0 while
+   there is no session, clock estimate or timeline yet. */
+int ab_rtp_schedule(ab_schedule *out);
 
 /* Copies decoded audio from the playback ring (see ring.h): silence where
    packets are missing. Returns how many frames were real audio. */

@@ -56,6 +56,12 @@ static int gRequestsSent;
 static uint32_t gSyncs, gTimingReplies, gLoggedLatency;
 static int64_t gLoggedOffset;
 
+/* The published schedule: written at task time into the copy not in use,
+   then the index flips. Interrupts cannot run in the middle of the flip. */
+static ab_schedule gSchedule[2];
+static volatile int gScheduleIndex;
+static volatile int gScheduleReady;
+
 static int64_t NowUs(void)
 {
 	UnsignedWide w;
@@ -244,6 +250,7 @@ void ab_rtp_start(const uint8_t sender_ipv4[4], uint16_t sender_control_port,
 	if (!SetUpDecoding(stream)) return;
 	ab_clock_init(&gClock);
 	memset(&gTimeline, 0, sizeof(gTimeline));
+	gScheduleReady = 0;
 	ab_queue_init(&gTimingQueue);
 	ab_queue_init(&gControlQueue);
 	gAudioPackets = gAudioGaps = gAudioOther = 0;
@@ -335,6 +342,26 @@ static void LogStatus(int64_t now)
 	gLoggedOffset = offset;
 }
 
+static void Publish(void)
+{
+	int next = !gScheduleIndex;
+	gSchedule[next].clock = gClock.estimate;
+	gSchedule[next].timeline = gTimeline;
+	AB_COMPILER_BARRIER();
+	gScheduleIndex = next;
+	gScheduleReady = gClock.estimate.valid && gTimeline.valid;
+}
+
+int ab_rtp_schedule(ab_schedule *out)
+{
+	int index;
+	if (!gActive || !gScheduleReady) return 0;
+	index = gScheduleIndex;
+	AB_COMPILER_BARRIER();
+	*out = gSchedule[index];
+	return 1;
+}
+
 void ab_rtp_idle(void)
 {
 	int64_t now;
@@ -342,6 +369,7 @@ void ab_rtp_idle(void)
 	now = NowUs();
 	DrainTiming();
 	DrainControl();
+	Publish();
 	if (now >= gNextRequestUs) SendTimingRequest(now);
 	if (now >= gNextStatusUs) {
 		LogStatus(now);
