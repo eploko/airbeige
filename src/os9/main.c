@@ -27,7 +27,9 @@ static int QuitRequested(const EventRecord *e)
 int main(void)
 {
 	uint8_t ipv4[4], mac[6];
+#if AIRBEIGE_RUN_SECONDS
 	unsigned long start;
+#endif
 	EventRecord e;
 
 	ab_log_open(AIRBEIGE_LOG_FILE);
@@ -47,10 +49,14 @@ int main(void)
 		ipv4[0], ipv4[1], ipv4[2], ipv4[3], mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	if (ab_rtp_open(&kUdpPorts) && ab_rtsp_server_start(RTSP_PORT, ipv4, mac, &kUdpPorts) && ab_bonjour_start()) {
+#if AIRBEIGE_RUN_SECONDS
 		start = TickCount();
+#endif
 		for (;;) {
 			if (WaitNextEvent(everyEvent, &e, 1, NULL) && QuitRequested(&e)) break;
-			if (AIRBEIGE_RUN_SECONDS && TickCount() - start >= AIRBEIGE_RUN_SECONDS * 60UL) break;
+#if AIRBEIGE_RUN_SECONDS
+			if (TickCount() - start >= AIRBEIGE_RUN_SECONDS * 60UL) break;
+#endif
 			ab_bonjour_idle(mac, RTSP_PORT);
 			ab_rtsp_server_idle();
 			ab_rtp_idle();
