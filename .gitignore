@@ -2,3 +2,6 @@
 # Its licence does not allow redistribution, so it must never be committed.
 mpw-gm.img*
 MPW-GM.img*
+
+# Build output
+/build/
