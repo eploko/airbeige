@@ -79,7 +79,7 @@ AirPlay sends volume in decibels: 0 (loudest) down to −30, and −144 for mute
 
 This G4 normally sits at `0x0006` because it drives an amplifier, which is just below AirPlay's −30 dB. Most of the sender's slider is therefore louder than the usual listening level; this was accepted when the mapping was chosen.
 
-Before AirBeige first changes the system volume it saves the current setting, and puts it back when the connection that changed it ends: TEARDOWN, the sender disconnecting, or AirBeige quitting. If another session is playing then, that session takes over the restoring. A change made on the G4 itself during a session is undone by the restore.
+Before AirBeige first changes the system volume it saves the current setting, and puts it back when the connection that changed it ends: TEARDOWN, the sender disconnecting, or AirBeige quitting. If another session is playing then, that session takes over the restoring. A change made on the G4 itself during a session is undone by the restore. Verified with macOS 27.2.1 on 2026-12-02: across three sessions (two ended by the Mac, one by quitting AirBeige mid-song, including a change to full volume) the saved level came back each time.
 
 ### Memory
 
