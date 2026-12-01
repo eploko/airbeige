@@ -39,6 +39,26 @@ file(GLOB BEARSSL_SOURCES
 add_library(bearssl STATIC ${BEARSSL_SOURCES})
 target_include_directories(bearssl PUBLIC third_party/bearssl/inc PRIVATE third_party/bearssl/src)
 
+# Apple's ALAC codec, vendored as a git subtree. The decoder plays the stream;
+# the encoder is linked only by tests, to make packets like macOS's.
+set(ALAC "${CMAKE_SOURCE_DIR}/third_party/alac/codec")
+add_library(alac_codec STATIC
+    "${ALAC}/ALACDecoder.cpp" "${ALAC}/ALACBitUtilities.c" "${ALAC}/ag_dec.c"
+    "${ALAC}/dp_dec.c" "${ALAC}/matrix_dec.c" "${ALAC}/EndianPortable.c")
+target_include_directories(alac_codec SYSTEM PUBLIC "${ALAC}") # vendored headers: not held to our warnings
+target_compile_options(alac_codec PRIVATE -w $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
+add_library(alac_encoder STATIC
+    "${ALAC}/ALACEncoder.cpp" "${ALAC}/ag_enc.c" "${ALAC}/dp_enc.c" "${ALAC}/matrix_enc.c")
+target_link_libraries(alac_encoder PUBLIC alac_codec)
+target_compile_options(alac_encoder PRIVATE -w $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
+# The codec only recognises x86 as little-endian (EndianPortable.c) and takes
+# every other CPU for big-endian, so tell it the target's real byte order.
+if(CMAKE_SYSTEM_NAME MATCHES "Retro")
+    target_compile_definitions(alac_codec PUBLIC TARGET_RT_BIG_ENDIAN=1)
+elseif(CMAKE_C_BYTE_ORDER STREQUAL "LITTLE_ENDIAN")
+    target_compile_definitions(alac_codec PUBLIC TARGET_RT_LITTLE_ENDIAN=1)
+endif()
+
 # Portable core: plain C, no Mac OS calls. Built for the host (unit tests)
 # and for the G4 (inside the OS 9 application).
 add_library(airbeige_core STATIC
@@ -52,12 +72,13 @@ add_library(airbeige_core STATIC
     src/core/volume.c
     src/core/session.c
     src/core/queue.c
+    src/core/alac_decoder.cpp
     "${AIRBEIGE_KEY_C}"
 )
 target_include_directories(airbeige_core PUBLIC src/core)
-target_link_libraries(airbeige_core PUBLIC bearssl m) # m: pow() in volume.c, on the host and the G4
+target_link_libraries(airbeige_core PUBLIC bearssl alac_codec m) # m: pow() in volume.c, on the host and the G4
 
-target_compile_options(airbeige_core PRIVATE -Wall -Wextra -Werror)
+target_compile_options(airbeige_core PRIVATE -Wall -Wextra -Werror $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
 if(CMAKE_SYSTEM_NAME MATCHES "Retro")
     add_subdirectory(src/os9)
     add_subdirectory(tests/g4)
