@@ -44,10 +44,11 @@ add_library(airbeige_core STATIC
     src/core/clock.c
     src/core/timeline.c
     src/core/drift.c
+    src/core/volume.c
     "${AIRBEIGE_KEY_C}"
 )
 target_include_directories(airbeige_core PUBLIC src/core)
-target_link_libraries(airbeige_core PUBLIC bearssl)
+target_link_libraries(airbeige_core PUBLIC bearssl m) # m: pow() in volume.c, on the host and the G4
 
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Retro")
     target_compile_options(airbeige_core PRIVATE -Wall -Wextra -Werror)
