@@ -1,6 +1,6 @@
 # G4 builds of the host tests: the same sources, run on big-endian PowerPC
 # under Mac OS 9 through LaunchAPPL. Results come back in the "out" file.
-set(HOST_TESTS test_base64 test_crypto test_rtsp test_sdp test_clock test_timeline test_volume test_session test_queue test_alac test_ring)
+set(HOST_TESTS test_base64 test_crypto test_rtsp test_sdp test_clock test_timeline test_volume test_session test_queue test_alac test_ring test_resend)
 set(G4_TEST_SOURCES run_all.c)
 foreach(test ${HOST_TESTS})
     set(source "${CMAKE_SOURCE_DIR}/tests/${test}.c")
@@ -39,3 +39,16 @@ add_application(AirBeigeG4Playback CONSOLE
 target_compile_definitions(AirBeigeG4Playback PRIVATE PLAYBACK_TEST)
 target_include_directories(AirBeigeG4Playback PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
 target_link_libraries(AirBeigeG4Playback airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib -lSoundLib)
+
+# Two hours of the muted playback test (plan step 7).
+add_application(AirBeigeG4Soak CONSOLE
+    loopback.c
+    "${CMAKE_SOURCE_DIR}/tests/alac_encode.cpp"
+    "${CMAKE_SOURCE_DIR}/src/os9/rtp.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/playback.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/netinfo.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/size.r")
+target_compile_definitions(AirBeigeG4Soak PRIVATE PLAYBACK_TEST RUN_SECONDS=7200)
+target_include_directories(AirBeigeG4Soak PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
+target_link_libraries(AirBeigeG4Soak airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib -lSoundLib)

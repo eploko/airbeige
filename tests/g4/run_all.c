@@ -14,6 +14,7 @@ int test_session_main(void);
 int test_queue_main(void);
 int test_alac_main(void);
 int test_ring_main(void);
+int test_resend_main(void);
 
 static int Run(const char *name, int (*test)(void))
 {
@@ -39,6 +40,7 @@ int main(void)
 	failures += Run("test_queue", test_queue_main);
 	failures += Run("test_alac", test_alac_main);
 	failures += Run("test_ring", test_ring_main);
+	failures += Run("test_resend", test_resend_main);
 	fprintf(stderr, "== all: %d failure%s\n", failures, failures == 1 ? "" : "s");
 	fclose(stderr);
 	return 0;
