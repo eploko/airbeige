@@ -120,7 +120,11 @@ static void AfterRequest(Connection *c, const ab_rtsp_request *req)
 		s->volume_set = 0;
 	}
 	if (s->flush_pending) {
-		ab_log("Flush: to RTP time %lu (not acted on yet)", (unsigned long)s->flush_rtptime);
+		if (c->streaming) {
+			ab_rtp_flush();
+			ab_playback_restart();
+		}
+		ab_log("Flush: to RTP time %lu%s", (unsigned long)s->flush_rtptime, c->streaming ? "" : " (not streaming)");
 		s->flush_pending = 0;
 	}
 }

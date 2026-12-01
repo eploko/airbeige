@@ -52,3 +52,15 @@ add_application(AirBeigeG4Soak CONSOLE
 target_compile_definitions(AirBeigeG4Soak PRIVATE PLAYBACK_TEST RUN_SECONDS=7200)
 target_include_directories(AirBeigeG4Soak PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
 target_link_libraries(AirBeigeG4Soak airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib -lSoundLib)
+
+# The ring comparison with one packet in 50 lost and recovered by resend requests.
+add_application(AirBeigeG4Loss CONSOLE
+    loopback.c
+    "${CMAKE_SOURCE_DIR}/tests/alac_encode.cpp"
+    "${CMAKE_SOURCE_DIR}/src/os9/rtp.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/netinfo.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/size.r")
+target_compile_definitions(AirBeigeG4Loss PRIVATE DROP_EVERY=50)
+target_include_directories(AirBeigeG4Loss PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
+target_link_libraries(AirBeigeG4Loss airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib)

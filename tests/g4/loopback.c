@@ -31,7 +31,13 @@
 #include "playback.h"
 #endif
 
+#ifndef RUN_SECONDS
 #define RUN_SECONDS 60
+#endif
+#ifndef DROP_EVERY
+#define DROP_EVERY 0 /* > 0: the sender loses one packet in DROP_EVERY and answers resend requests */
+#endif
+#define FIRST_SEQ 1000
 #define DRIFT_PPM 100
 #define SENDER_OFFSET_US 3900000000000000LL
 #define RTP_BASE 1150860632u
@@ -189,6 +195,51 @@ static int PrepareAudio(void)
 	return 1;
 }
 
+/* An audio packet as sent: header, then the encrypted payload. */
+static size_t BuildAudio(uint8_t *packet, uint32_t index)
+{
+	uint32_t k = index % LOOP_PACKETS;
+	uint16_t seq = (uint16_t)(FIRST_SEQ + index);
+	packet[0] = 0x80; packet[1] = 0x60;
+	packet[2] = (uint8_t)(seq >> 8); packet[3] = (uint8_t)seq;
+	Put32(packet + 4, RTP_BASE + index * FRAMES_PER_PACKET);
+	Put32(packet + 8, 0x12345678);
+	memcpy(packet + 12, gEncrypted[k], gEncryptedLen[k]);
+	return 12 + gEncryptedLen[k];
+}
+
+/* Answers resend requests (80 D5 00 01, first, count) on the sender's control
+   port with 0xD6 retransmissions: 4 bytes, then the original packet. */
+static uint32_t gResent;
+static void AnswerResends(uint32_t sent)
+{
+	uint8_t req[64], out[4 + 12 + MAX_PACKET];
+	InetAddress from;
+	TUnitData ud;
+	OTFlags flags;
+	for (;;) {
+		uint16_t first, count, i;
+		memset(&ud, 0, sizeof(ud));
+		ud.addr.maxlen = sizeof(from);
+		ud.addr.buf = (UInt8 *)&from;
+		ud.udata.maxlen = sizeof(req);
+		ud.udata.buf = req;
+		if (OTRcvUData(gControlOut, &ud, &flags) != kOTNoError) break;
+		if (ud.udata.len < 8 || req[1] != 0xD5) continue;
+		first = (uint16_t)((req[4] << 8) | req[5]);
+		count = (uint16_t)((req[6] << 8) | req[7]);
+		for (i = 0; i < count; i++) {
+			uint32_t index = (uint16_t)(first + i - FIRST_SEQ);
+			size_t len;
+			if (index >= sent) continue;
+			out[0] = 0x80; out[1] = 0xD6; out[2] = 0; out[3] = 0;
+			len = BuildAudio(out + 4, index);
+			Send(gControlOut, kReceiver.control, out, 4 + len);
+			gResent++;
+		}
+	}
+}
+
 static int gFailures;
 static void Check(int ok, const char *what)
 {
@@ -206,8 +257,7 @@ int main(void)
 	ab_rtp_stats st;
 	EventRecord e;
 	int64_t now, next_sync, error_us;
-	uint32_t audio_sent = 0;
-	uint16_t seq = 1000;
+	uint32_t audio_sent = 0, dropped = 0;
 	char line[160];
 
 	ab_log_open("out");
@@ -266,16 +316,12 @@ int main(void)
 		}
 		/* Audio-shaped packets at the real rate, caught up each pass. */
 		while ((int64_t)audio_sent * FRAMES_PER_PACKET * 1000000 / 44100 < now - gStartLocal) {
-			uint32_t k = audio_sent % LOOP_PACKETS;
-			packet[0] = 0x80; packet[1] = 0x60;
-			packet[2] = (uint8_t)(seq >> 8); packet[3] = (uint8_t)seq;
-			Put32(packet + 4, RTP_BASE + audio_sent * FRAMES_PER_PACKET);
-			Put32(packet + 8, 0x12345678);
-			memcpy(packet + 12, gEncrypted[k], gEncryptedLen[k]);
-			Send(gAudioOut, kReceiver.audio, packet, 12 + gEncryptedLen[k]);
+			size_t len = BuildAudio(packet, audio_sent);
+			if (DROP_EVERY && audio_sent % DROP_EVERY == 7) dropped++;
+			else Send(gAudioOut, kReceiver.audio, packet, len);
 			audio_sent++;
-			seq++;
 		}
+		if (DROP_EVERY) AnswerResends(audio_sent);
 #ifdef PLAYBACK_TEST
 		if (!range_reset && now - gStartLocal >= 20000000) { ab_playback_reset_range(); range_reset = 1; }
 #else
@@ -304,9 +350,16 @@ int main(void)
 	Check(st.drift_ppb > DRIFT_PPM * 1000 - 20000 && st.drift_ppb < DRIFT_PPM * 1000 + 20000, line);
 	snprintf(line, sizeof(line), "sync packets applied: %lu, latency %lu frames (want 88200)", (unsigned long)st.syncs, (unsigned long)st.latency);
 	Check(st.syncs >= 50 && st.latency == 88200, line);
-	snprintf(line, sizeof(line), "audio packets: %lu of %lu sent, %lu gaps, %lu other",
-		(unsigned long)st.audio_packets, (unsigned long)audio_sent, (unsigned long)st.audio_gaps, (unsigned long)st.audio_other);
-	Check(st.audio_packets + 2 >= audio_sent && st.audio_gaps == 0 && st.audio_other == 0, line);
+	snprintf(line, sizeof(line), "audio packets: %lu of %lu sent (%lu lost on purpose), %lu gaps, %lu other",
+		(unsigned long)st.audio_packets, (unsigned long)audio_sent, (unsigned long)dropped,
+		(unsigned long)st.audio_gaps, (unsigned long)st.audio_other);
+	Check(st.audio_packets + dropped + 2 >= audio_sent && st.audio_gaps <= dropped && st.audio_other == 0, line);
+	if (DROP_EVERY) {
+		snprintf(line, sizeof(line), "resends: %lu requests, %lu packets resent, %lu retransmissions received, %lu given up",
+			(unsigned long)st.resend_requests, (unsigned long)gResent, (unsigned long)st.retransmits,
+			(unsigned long)st.resend_given_up);
+		Check(st.retransmits + 2 >= dropped && st.resend_given_up == 0, line);
+	}
 
 	snprintf(line, sizeof(line), "decoded %lu packets, %lu errors, %lu refused by the ring",
 		(unsigned long)st.decoded, (unsigned long)st.decode_errors, (unsigned long)st.refused);
@@ -326,7 +379,7 @@ int main(void)
 		Check(ps.lateness_min_us > -3000 && ps.lateness_max_us < 3000, line);
 		snprintf(line, sizeof(line), "drift: %lu frames dropped, %lu repeated, %lu resyncs",
 			(unsigned long)ps.dropped_frames, (unsigned long)ps.repeated_frames, (unsigned long)ps.resyncs);
-		Check(ps.resyncs == 0 && ps.dropped_frames + ps.repeated_frames < 1000, line);
+		Check(ps.resyncs == 0 && ps.dropped_frames + ps.repeated_frames < 1000UL * RUN_SECONDS / 60, line);
 		ab_playback_stop();
 	}
 #else

@@ -4,7 +4,7 @@
 Sends the OPTIONS with Apple-Challenge and then the ANNOUNCE that macOS sent in
 the session recorded in tests/vectors_macos27.h, on one connection, the way a
 sender would. With --session it continues with macOS's SETUP, then RECORD, a
-pause of a few seconds and TEARDOWN; --volume adds macOS's SET_PARAMETER for
+pause of a few seconds, macOS's FLUSH and TEARDOWN; --volume adds macOS's SET_PARAMETER for
 -20 dB, which changes the receiver's system volume. No audio is sent.
 Retries the connection for up to 30 s while the receiver starts. Behind a
 proxy that accepts connections on the receiver's behalf, retrying cannot
@@ -91,7 +91,8 @@ def main():
                 f"Content-Type: text/parameters\r\nCSeq: 7\r\n\r\n{volume}")
         requests += [
             None,
-            f"TEARDOWN rtsp://{host}/1 RTSP/1.0\r\nCSeq: 8\r\n\r\n",
+            f"FLUSH rtsp://{host}/1 RTSP/1.0\r\nRTP-Info: {c_string('kMacFlushRtpInfo')}\r\nCSeq: 8\r\n\r\n",
+            f"TEARDOWN rtsp://{host}/1 RTSP/1.0\r\nCSeq: 9\r\n\r\n",
         ]
     with connect(host, port) as sock:
         for request in requests:

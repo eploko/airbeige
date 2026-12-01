@@ -19,6 +19,10 @@ int ab_rtp_open(const ab_ports *ports);
 void ab_rtp_start(const uint8_t sender_ipv4[4], uint16_t sender_control_port,
 	uint16_t sender_timing_port, const ab_stream *stream);
 
+/* FLUSH (pause, seek): forgets buffered audio and resend state, keeping the
+   clock, timeline and key, as shairport-sync does. Task time. */
+void ab_rtp_flush(void);
+
 /* Ends the session; the endpoints stay open for the next one. */
 void ab_rtp_stop(void);
 
@@ -36,6 +40,7 @@ typedef struct {
 	uint32_t latency;
 	uint32_t decoded, decode_errors, refused;
 	uint32_t decode_us_max, decode_us_average;
+	uint32_t retransmits, resend_requests, resend_given_up;
 } ab_rtp_stats;
 
 void ab_rtp_get_stats(ab_rtp_stats *stats);

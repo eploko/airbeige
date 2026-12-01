@@ -27,6 +27,7 @@ static SndCallBackUPP gCallback;
 
 /* Interrupt-time state. */
 static volatile int gStopping;
+static volatile int gRestart; /* set at task time: re-anchor on the next buffer */
 static int gStarted;
 static uint32_t gNextRtp;
 static ab_drift gDrift;
@@ -52,6 +53,10 @@ static void Fill(Buffer *b)
 	int32_t step = BUFFER_FRAMES;
 	uint32_t real;
 
+	if (gRestart) {
+		gRestart = 0;
+		gStarted = 0;
+	}
 	if (!ab_rtp_schedule(&s)) {
 		gStarted = 0;
 		Silence(b);
@@ -172,6 +177,11 @@ void ab_playback_stop(void)
 		(unsigned long)gStats.buffers, (unsigned long)gStats.audio_frames, (unsigned long)gStats.silent_frames,
 		(unsigned long)gStats.waiting_buffers, (unsigned long)gStats.dropped_frames,
 		(unsigned long)gStats.repeated_frames, (unsigned long)gStats.resyncs);
+}
+
+void ab_playback_restart(void)
+{
+	gRestart = 1;
 }
 
 void ab_playback_get_stats(ab_playback_stats *stats)

@@ -10,6 +10,7 @@
 #include "clock.h"
 #include "log.h"
 #include "queue.h"
+#include "resend.h"
 #include "ring.h"
 #include "timeline.h"
 
@@ -35,6 +36,9 @@ static volatile uint16_t gLastSeq;
 static volatile int gHaveSeq;
 static volatile uint32_t gLastRtp;
 static volatile uint32_t gDecodeErrors, gDecoded, gDecodeUsMax, gDecodeUsTotal;
+static volatile uint32_t gRetransmits;
+static volatile int gFlushing;
+static ab_resend gResend;
 
 /* Decoding state: set up at task time before the session goes active. */
 static int16_t gRingPcm[RING_FRAMES * 2];
@@ -77,6 +81,8 @@ static uint32_t Be32(const uint8_t *p)
 
 /* ---- Notifiers: deferred-task time. No allocation, no Toolbox, no floating point. ---- */
 
+static void HandleAudio(uint8_t *pkt, size_t len, int retransmitted);
+
 static void QueueAll(EndpointRef ep, ab_packet_queue *q)
 {
 	uint8_t buf[AB_QUEUE_BYTES];
@@ -101,10 +107,28 @@ static pascal void TimingNotifier(void *context, OTEventCode code, OTResult resu
 	if (code == T_DATA) QueueAll(gTiming.ep, &gTimingQueue);
 }
 
+/* Sync packets are queued for task time; retransmitted audio (0xD6: 4 bytes,
+   then an audio packet) is too big for the queue and is decoded here. */
 static pascal void ControlNotifier(void *context, OTEventCode code, OTResult result, void *cookie)
 {
+	static uint8_t buf[AUDIO_PACKET_BYTES];
+	InetAddress from;
+	TUnitData ud;
+	OTFlags flags;
+
 	(void)context; (void)result; (void)cookie;
-	if (code == T_DATA) QueueAll(gControl.ep, &gControlQueue);
+	if (code != T_DATA) return;
+	for (;;) {
+		memset(&ud, 0, sizeof(ud));
+		ud.addr.maxlen = sizeof(from);
+		ud.addr.buf = (UInt8 *)&from;
+		ud.udata.maxlen = sizeof(buf);
+		ud.udata.buf = buf;
+		if (OTRcvUData(gControl.ep, &ud, &flags) != kOTNoError) break;
+		if (!gActive) continue;
+		if (ud.udata.len >= 16 && buf[1] == 0xD6) HandleAudio(buf + 4, ud.udata.len - 4, 1);
+		else ab_queue_push(&gControlQueue, buf, ud.udata.len, NowUs());
+	}
 }
 
 /* Decrypts a payload in place and decodes it into its ring slot. */
@@ -133,6 +157,26 @@ static void Decode(uint32_t rtp, uint8_t *payload, size_t len)
 	if (us > gDecodeUsMax) gDecodeUsMax = us;
 }
 
+/* An RTP audio packet (12-byte header, then payload): record its sequence
+   number for resend tracking and decode it. */
+static void HandleAudio(uint8_t *pkt, size_t len, int retransmitted)
+{
+	uint16_t seq;
+	if (len < 12 || gFlushing) return;
+	seq = Be16(pkt + 2);
+	if (!retransmitted) {
+		if (gHaveSeq && seq != (uint16_t)(gLastSeq + 1)) gAudioGaps++;
+		gLastSeq = seq;
+		gHaveSeq = 1;
+		gLastRtp = Be32(pkt + 4);
+		gAudioPackets++;
+	} else {
+		gRetransmits++;
+	}
+	ab_resend_seen(&gResend, seq);
+	Decode(Be32(pkt + 4), pkt + 12, len - 12);
+}
+
 static pascal void AudioNotifier(void *context, OTEventCode code, OTResult result, void *cookie)
 {
 	static uint8_t buf[AUDIO_PACKET_BYTES];
@@ -150,17 +194,11 @@ static pascal void AudioNotifier(void *context, OTEventCode code, OTResult resul
 		ud.udata.buf = buf;
 		if (OTRcvUData(gAudio.ep, &ud, &flags) != kOTNoError) break;
 		if (!gActive) continue;
-		/* Audio is payload type 0x60 (marker bit masked off); count the rest. */
-		if (ud.udata.len < 12 || (buf[1] & 0x7F) != 0x60) { gAudioOther++; continue; }
-		{
-			uint16_t seq = Be16(buf + 2);
-			if (gHaveSeq && seq != (uint16_t)(gLastSeq + 1)) gAudioGaps++;
-			gLastSeq = seq;
-			gHaveSeq = 1;
-			gLastRtp = Be32(buf + 4);
-			gAudioPackets++;
-			Decode(gLastRtp, buf + 12, ud.udata.len - 12);
-		}
+		/* Audio is payload type 0x60 (marker bit masked off); 0x56 is a
+		   retransmission, 4 bytes then an audio packet. Count the rest. */
+		if (ud.udata.len >= 12 && (buf[1] & 0x7F) == 0x60) HandleAudio(buf, ud.udata.len, 0);
+		else if (ud.udata.len >= 16 && (buf[1] & 0x7F) == 0x56) HandleAudio(buf + 4, ud.udata.len - 4, 1);
+		else gAudioOther++;
 	}
 }
 
@@ -255,6 +293,9 @@ void ab_rtp_start(const uint8_t sender_ipv4[4], uint16_t sender_control_port,
 	ab_queue_init(&gControlQueue);
 	gAudioPackets = gAudioGaps = gAudioOther = 0;
 	gDecodeErrors = gDecoded = gDecodeUsMax = gDecodeUsTotal = 0;
+	gRetransmits = 0;
+	gFlushing = 0;
+	ab_resend_init(&gResend);
 	gHaveSeq = 0;
 	gRequestsSent = 0;
 	gSyncs = gTimingReplies = gLoggedLatency = 0;
@@ -273,6 +314,8 @@ void ab_rtp_stop(void)
 	gActive = 0;
 	ab_log("Session: ended after %lu audio packets (%lu gaps), %lu sync packets, %lu timing replies",
 		(unsigned long)gAudioPackets, (unsigned long)gAudioGaps, (unsigned long)gSyncs, (unsigned long)gTimingReplies);
+	ab_log("Session: %lu resend requests, %lu retransmissions received, %lu given up",
+		(unsigned long)gResend.requests, (unsigned long)gRetransmits, (unsigned long)gResend.given_up);
 	ab_log("Session: decoded %lu packets (%lu errors, %lu refused), %lu us average, %lu us worst",
 		(unsigned long)gDecoded, (unsigned long)gDecodeErrors, (unsigned long)gRing.refused,
 		(unsigned long)(gDecoded ? gDecodeUsTotal / gDecoded : 0), (unsigned long)gDecodeUsMax);
@@ -296,6 +339,34 @@ static void SendTimingRequest(int64_t now)
 	gRequestsSent++;
 	/* shairport-sync's schedule: four requests 0.3 s apart, then every 3 s. */
 	gNextRequestUs = now + (gRequestsSent < 4 ? 300000 : 3000000);
+}
+
+static void SendResendRequest(uint16_t first, uint16_t count, void *context)
+{
+	uint8_t pkt[8];
+	InetAddress to;
+	TUnitData ud;
+	(void)context;
+	ab_resend_request_packet(first, count, pkt);
+	OTInitInetAddress(&to, gSenderControlPort, gSender);
+	memset(&ud, 0, sizeof(ud));
+	ud.addr.len = sizeof(to);
+	ud.addr.buf = (UInt8 *)&to;
+	ud.udata.len = sizeof(pkt);
+	ud.udata.buf = pkt;
+	OTSndUData(gControl.ep, &ud);
+}
+
+void ab_rtp_flush(void)
+{
+	if (!gActive) return;
+	gFlushing = 1;
+	AB_COMPILER_BARRIER();
+	ab_ring_reset(&gRing);
+	ab_resend_init(&gResend);
+	gHaveSeq = 0;
+	AB_COMPILER_BARRIER();
+	gFlushing = 0;
 }
 
 static void DrainTiming(void)
@@ -370,6 +441,7 @@ void ab_rtp_idle(void)
 	DrainTiming();
 	DrainControl();
 	Publish();
+	ab_resend_poll(&gResend, now, SendResendRequest, NULL);
 	if (now >= gNextRequestUs) SendTimingRequest(now);
 	if (now >= gNextStatusUs) {
 		LogStatus(now);
@@ -393,10 +465,17 @@ void ab_rtp_get_stats(ab_rtp_stats *stats)
 	stats->refused = gRing.refused;
 	stats->decode_us_max = gDecodeUsMax;
 	stats->decode_us_average = gDecoded ? gDecodeUsTotal / gDecoded : 0;
+	stats->retransmits = gRetransmits;
+	stats->resend_requests = gResend.requests;
+	stats->resend_given_up = gResend.given_up;
 }
 
 uint32_t ab_rtp_read(uint32_t rtp, uint32_t frames, int16_t *out)
 {
+	if (gFlushing) {
+		memset(out, 0, (size_t)frames * 2 * sizeof(int16_t));
+		return 0;
+	}
 	return ab_ring_read(&gRing, rtp, frames, out);
 }
 

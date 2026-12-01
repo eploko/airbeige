@@ -24,6 +24,9 @@ typedef struct {
 
 int ab_playback_start(void);
 void ab_playback_stop(void);
+/* After FLUSH: the next buffer picks the frame due afresh. Task time. */
+void ab_playback_restart(void);
+
 void ab_playback_get_stats(ab_playback_stats *stats);
 void ab_playback_reset_range(void);
 
