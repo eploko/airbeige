@@ -32,9 +32,15 @@ typedef struct {
 	int clock_samples;
 	int32_t drift_ppb;
 	uint32_t latency;
+	uint32_t decoded, decode_errors, refused;
+	uint32_t decode_us_max, decode_us_average;
 } ab_rtp_stats;
 
 void ab_rtp_get_stats(ab_rtp_stats *stats);
+
+/* Copies decoded audio from the playback ring (see ring.h): silence where
+   packets are missing. Returns how many frames were real audio. */
+uint32_t ab_rtp_read(uint32_t rtp, uint32_t frames, int16_t *out);
 
 /* The sender's clock at a local time, from the clock model (microseconds). */
 int64_t ab_rtp_local_to_remote(int64_t local_us);

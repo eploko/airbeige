@@ -8,8 +8,13 @@
    packet every second (latency 77175 + 11025 = 88200 frames, as macOS 27) and
    audio-shaped packets at 44.1 kHz in 352-frame packets.
 
+   The audio is real: a one-second loop of a test signal, encoded by Apple's
+   ALAC encoder and AES-encrypted as macOS does. The test plays the receiver's
+   ring back about a second behind and compares every frame with the source.
+
    Checks after 60 s go to "out": timing replies, clock validity and accuracy,
-   drift, sync packets and latency, audio packets without gaps. */
+   drift, sync packets and latency, audio packets without gaps, decoding
+   without errors, bit-exact audio in the ring, and decode time per packet. */
 #include <stdio.h>
 #include <string.h>
 #include <Events.h>
@@ -17,6 +22,8 @@
 #include <OpenTransport.h>
 #include <OpenTransportProviders.h>
 #include <Timer.h>
+#include "alac_encode.h"
+#include "bearssl_block.h"
 #include "log.h"
 #include "netinfo.h"
 #include "rtp.h"
@@ -29,6 +36,16 @@
 
 static const ab_ports kReceiver = { 6000, 6001, 6002 };
 enum { kSenderAudio = 7000, kSenderControl = 7001, kSenderTiming = 7002 };
+
+#define LOOP_PACKETS 125 /* one second of 352-frame packets */
+#define MAX_PACKET 1500
+
+static const uint8_t kKey[16] = { 0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6, 0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c };
+static const uint8_t kIv[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+
+static int16_t gSource[LOOP_PACKETS][FRAMES_PER_PACKET * 2];
+static uint8_t gEncrypted[LOOP_PACKETS][MAX_PACKET];
+static size_t gEncryptedLen[LOOP_PACKETS];
 
 static EndpointRef gAudioOut, gControlOut, gTimingResponder;
 static InetHost gSelf;
@@ -137,6 +154,38 @@ static EndpointRef OpenUdp(uint16_t port, OTNotifyProcPtr notifier)
 	return ep;
 }
 
+/* A stereo test signal with structure and noise, fixed per frame index. */
+static int16_t Sample(uint32_t frame, int right)
+{
+	uint32_t h = frame * 2654435761u + (right ? 0x9E3779B9u : 0);
+	int noise = (int)((h >> 20) % 4001) - 2000;
+	int tone = right ? (int)((frame * 3) % 500) * 100 - 25000 : (int)(frame % 200) * 300 - 30000;
+	return (int16_t)(tone / 2 + noise);
+}
+
+/* Encodes and encrypts the loop once, as macOS would send it. */
+static int PrepareAudio(void)
+{
+	br_aes_big_cbcenc_keys aes;
+	uint32_t p, i;
+	br_aes_big_cbcenc_init(&aes, kKey, 16);
+	for (p = 0; p < LOOP_PACKETS; p++) {
+		uint8_t iv[16];
+		size_t len, whole;
+		for (i = 0; i < FRAMES_PER_PACKET; i++) {
+			gSource[p][2 * i] = Sample(p * FRAMES_PER_PACKET + i, 0);
+			gSource[p][2 * i + 1] = Sample(p * FRAMES_PER_PACKET + i, 1);
+		}
+		len = test_alac_encode(gSource[p], gEncrypted[p], MAX_PACKET);
+		if (!len) return 0;
+		whole = len & ~(size_t)15; /* only whole blocks are encrypted, fresh IV each packet */
+		memcpy(iv, kIv, 16);
+		br_aes_big_cbcenc_run(&aes, iv, gEncrypted[p], whole);
+		gEncryptedLen[p] = len;
+	}
+	return 1;
+}
+
 static int gFailures;
 static void Check(int ok, const char *what)
 {
@@ -146,7 +195,9 @@ static void Check(int ok, const char *what)
 
 int main(void)
 {
-	uint8_t ipv4[4], mac[6], packet[1036];
+	uint8_t ipv4[4], mac[6], packet[12 + MAX_PACKET];
+	static int16_t played[FRAMES_PER_PACKET * 2];
+	uint32_t play_packet = 0, compared = 0, mismatched = 0, missing = 0;
 	ab_stream stream;
 	ab_rtp_stats st;
 	EventRecord e;
@@ -169,8 +220,19 @@ int main(void)
 		return 1;
 	}
 
+	if (!PrepareAudio()) { ab_log("FAIL could not encode the test signal"); ab_log_close(); return 1; }
+	ab_log("Encoded and encrypted %d packets of test audio", LOOP_PACKETS);
+
 	memset(&stream, 0, sizeof(stream));
 	stream.announced = 1;
+	stream.codec = AB_CODEC_ALAC;
+	{
+		static const uint32_t kMacFmtp[12] = { 96, 352, 0, 16, 40, 10, 14, 2, 255, 0, 0, 44100 };
+		memcpy(stream.fmtp, kMacFmtp, sizeof(kMacFmtp));
+	}
+	stream.encrypted = 1;
+	memcpy(stream.aes_key, kKey, 16);
+	memcpy(stream.aes_iv, kIv, 16);
 	stream.min_latency = 11025;
 	stream.max_latency = 88200;
 	stream.airplay_version = 1005;
@@ -178,7 +240,6 @@ int main(void)
 	ab_rtp_start(ipv4, kSenderControl, kSenderTiming, &stream);
 
 	next_sync = gStartLocal;
-	memset(packet, 0x5A, sizeof(packet));
 	for (;;) {
 		now = NowUs();
 		if (now - gStartLocal >= RUN_SECONDS * 1000000LL) break;
@@ -196,13 +257,23 @@ int main(void)
 		}
 		/* Audio-shaped packets at the real rate, caught up each pass. */
 		while ((int64_t)audio_sent * FRAMES_PER_PACKET * 1000000 / 44100 < now - gStartLocal) {
+			uint32_t k = audio_sent % LOOP_PACKETS;
 			packet[0] = 0x80; packet[1] = 0x60;
 			packet[2] = (uint8_t)(seq >> 8); packet[3] = (uint8_t)seq;
 			Put32(packet + 4, RTP_BASE + audio_sent * FRAMES_PER_PACKET);
 			Put32(packet + 8, 0x12345678);
-			Send(gAudioOut, kReceiver.audio, packet, sizeof(packet));
+			memcpy(packet + 12, gEncrypted[k], gEncryptedLen[k]);
+			Send(gAudioOut, kReceiver.audio, packet, 12 + gEncryptedLen[k]);
 			audio_sent++;
 			seq++;
+		}
+		/* Play the ring about a second behind the newest packet and compare. */
+		while (play_packet + LOOP_PACKETS < audio_sent) {
+			uint32_t real = ab_rtp_read(RTP_BASE + play_packet * FRAMES_PER_PACKET, FRAMES_PER_PACKET, played);
+			if (real != FRAMES_PER_PACKET) missing++;
+			else if (memcmp(played, gSource[play_packet % LOOP_PACKETS], sizeof(played)) != 0) mismatched++;
+			else compared++;
+			play_packet++;
 		}
 	}
 
@@ -223,6 +294,16 @@ int main(void)
 	snprintf(line, sizeof(line), "audio packets: %lu of %lu sent, %lu gaps, %lu other",
 		(unsigned long)st.audio_packets, (unsigned long)audio_sent, (unsigned long)st.audio_gaps, (unsigned long)st.audio_other);
 	Check(st.audio_packets + 2 >= audio_sent && st.audio_gaps == 0 && st.audio_other == 0, line);
+
+	snprintf(line, sizeof(line), "decoded %lu packets, %lu errors, %lu refused by the ring",
+		(unsigned long)st.decoded, (unsigned long)st.decode_errors, (unsigned long)st.refused);
+	Check(st.decode_errors == 0 && st.refused == 0 && st.decoded + 2 >= audio_sent, line);
+	snprintf(line, sizeof(line), "played back %lu packets bit-exact, %lu mismatched, %lu missing",
+		(unsigned long)compared, (unsigned long)mismatched, (unsigned long)missing);
+	Check(compared >= (RUN_SECONDS - 2) * 125 && mismatched == 0 && missing == 0, line);
+	snprintf(line, sizeof(line), "decode time per packet: %lu us average, %lu us worst (packets every 7982 us)",
+		(unsigned long)st.decode_us_average, (unsigned long)st.decode_us_max);
+	Check(st.decode_us_max < 4000, line);
 
 	ab_rtp_stop();
 	ab_rtp_close();

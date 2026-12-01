@@ -5,13 +5,18 @@
 #include <OpenTransport.h>
 #include <OpenTransportProviders.h>
 #include <Timer.h>
+#include "alac_decoder.h"
+#include "airplay_crypto.h"
 #include "clock.h"
 #include "log.h"
 #include "queue.h"
+#include "ring.h"
 #include "timeline.h"
 
 #define AUDIO_PACKET_BYTES 2048
 #define STATUS_INTERVAL_US 10000000
+#define RING_FRAMES 180224 /* about 4.1 s at 44.1 kHz: 512 packets of 352 frames */
+#define RING_MAX_SLOTS 1024 /* packets of fewer than 176 frames get a shorter ring */
 
 typedef struct {
 	EndpointRef ep;
@@ -29,6 +34,16 @@ static volatile uint32_t gAudioPackets, gAudioGaps, gAudioOther;
 static volatile uint16_t gLastSeq;
 static volatile int gHaveSeq;
 static volatile uint32_t gLastRtp;
+static volatile uint32_t gDecodeErrors, gDecoded, gDecodeUsMax, gDecodeUsTotal;
+
+/* Decoding state: set up at task time before the session goes active. */
+static int16_t gRingPcm[RING_FRAMES * 2];
+static volatile uint32_t gRingSlots[RING_MAX_SLOTS];
+static ab_ring gRing;
+static ab_alac *gDecoder;
+static ab_audio_cipher gCipher;
+static int gEncrypted, gCodecAlac;
+static uint32_t gFramesPerPacket, gChannels;
 
 /* Task time only. */
 static InetHost gSender;
@@ -86,6 +101,32 @@ static pascal void ControlNotifier(void *context, OTEventCode code, OTResult res
 	if (code == T_DATA) QueueAll(gControl.ep, &gControlQueue);
 }
 
+/* Decrypts a payload in place and decodes it into its ring slot. */
+static void Decode(uint32_t rtp, uint8_t *payload, size_t len)
+{
+	int64_t start = NowUs();
+	int16_t *slot;
+	uint32_t frames = 0, us;
+	int ok;
+
+	if (gEncrypted) ab_audio_cipher_decrypt(&gCipher, payload, len);
+	slot = ab_ring_begin_write(&gRing, rtp);
+	if (!slot) return; /* late, early or off the grid: counted by the ring */
+	if (gCodecAlac) {
+		ok = ab_alac_decode(gDecoder, payload, len, slot, gFramesPerPacket, &frames) && frames == gFramesPerPacket;
+	} else {
+		/* L16 is big-endian PCM: native on the G4. */
+		ok = len == (size_t)gFramesPerPacket * gChannels * 2;
+		if (ok) memcpy(slot, payload, len);
+	}
+	if (!ok) { gDecodeErrors++; return; }
+	ab_ring_commit(&gRing, rtp);
+	us = (uint32_t)(NowUs() - start);
+	gDecoded++;
+	gDecodeUsTotal += us;
+	if (us > gDecodeUsMax) gDecodeUsMax = us;
+}
+
 static pascal void AudioNotifier(void *context, OTEventCode code, OTResult result, void *cookie)
 {
 	static uint8_t buf[AUDIO_PACKET_BYTES];
@@ -112,6 +153,7 @@ static pascal void AudioNotifier(void *context, OTEventCode code, OTResult resul
 			gHaveSeq = 1;
 			gLastRtp = Be32(buf + 4);
 			gAudioPackets++;
+			Decode(gLastRtp, buf + 12, ud.udata.len - 12);
 		}
 	}
 }
@@ -161,6 +203,35 @@ int ab_rtp_open(const ab_ports *ports)
 	return 1;
 }
 
+/* Task time: the decoder allocates. Returns 0 if the stream cannot be played. */
+static int SetUpDecoding(const ab_stream *stream)
+{
+	if (gDecoder) { ab_alac_destroy(gDecoder); gDecoder = NULL; }
+	gCodecAlac = stream->codec == AB_CODEC_ALAC;
+	gFramesPerPacket = gCodecAlac ? stream->fmtp[1] : 352;
+	gChannels = gCodecAlac ? stream->fmtp[7] : 2;
+	if (gCodecAlac) {
+		gDecoder = ab_alac_create(stream->fmtp);
+		if (!gDecoder) {
+			ab_log("Session: cannot decode this stream (fmtp %lu frames, %lu-bit, %lu channels)",
+				(unsigned long)stream->fmtp[1], (unsigned long)stream->fmtp[3], (unsigned long)stream->fmtp[7]);
+			return 0;
+		}
+	}
+	if (gChannels != 2) {
+		ab_log("Session: only stereo is supported");
+		return 0;
+	}
+	gEncrypted = stream->encrypted;
+	if (gEncrypted) ab_audio_cipher_init(&gCipher, stream->aes_key, stream->aes_iv);
+	{
+		uint32_t slots = RING_FRAMES / gFramesPerPacket;
+		if (slots > RING_MAX_SLOTS) slots = RING_MAX_SLOTS;
+		ab_ring_init(&gRing, gRingPcm, gRingSlots, slots, gFramesPerPacket, gChannels);
+	}
+	return 1;
+}
+
 void ab_rtp_start(const uint8_t sender_ipv4[4], uint16_t sender_control_port,
 	uint16_t sender_timing_port, const ab_stream *stream)
 {
@@ -170,11 +241,13 @@ void ab_rtp_start(const uint8_t sender_ipv4[4], uint16_t sender_control_port,
 	gSenderControlPort = sender_control_port;
 	gSenderTimingPort = sender_timing_port;
 	gStream = *stream;
+	if (!SetUpDecoding(stream)) return;
 	ab_clock_init(&gClock);
 	memset(&gTimeline, 0, sizeof(gTimeline));
 	ab_queue_init(&gTimingQueue);
 	ab_queue_init(&gControlQueue);
 	gAudioPackets = gAudioGaps = gAudioOther = 0;
+	gDecodeErrors = gDecoded = gDecodeUsMax = gDecodeUsTotal = 0;
 	gHaveSeq = 0;
 	gRequestsSent = 0;
 	gSyncs = gTimingReplies = gLoggedLatency = 0;
@@ -193,6 +266,9 @@ void ab_rtp_stop(void)
 	gActive = 0;
 	ab_log("Session: ended after %lu audio packets (%lu gaps), %lu sync packets, %lu timing replies",
 		(unsigned long)gAudioPackets, (unsigned long)gAudioGaps, (unsigned long)gSyncs, (unsigned long)gTimingReplies);
+	ab_log("Session: decoded %lu packets (%lu errors, %lu refused), %lu us average, %lu us worst",
+		(unsigned long)gDecoded, (unsigned long)gDecodeErrors, (unsigned long)gRing.refused,
+		(unsigned long)(gDecoded ? gDecodeUsTotal / gDecoded : 0), (unsigned long)gDecodeUsMax);
 }
 
 static void SendTimingRequest(int64_t now)
@@ -284,6 +360,16 @@ void ab_rtp_get_stats(ab_rtp_stats *stats)
 	stats->clock_samples = gClock.count;
 	stats->drift_ppb = gClock.drift_ppb;
 	stats->latency = gTimeline.latency;
+	stats->decoded = gDecoded;
+	stats->decode_errors = gDecodeErrors;
+	stats->refused = gRing.refused;
+	stats->decode_us_max = gDecodeUsMax;
+	stats->decode_us_average = gDecoded ? gDecodeUsTotal / gDecoded : 0;
+}
+
+uint32_t ab_rtp_read(uint32_t rtp, uint32_t frames, int16_t *out)
+{
+	return ab_ring_read(&gRing, rtp, frames, out);
 }
 
 int64_t ab_rtp_local_to_remote(int64_t local_us)

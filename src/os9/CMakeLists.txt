@@ -32,7 +32,8 @@ add_application(AirBeige CONSOLE
     netinfo.c
     bonjour.c
     rtsp_server.c
-    rtp.c)
+    rtp.c
+    size.r)
 target_compile_definitions(AirBeige PRIVATE
     AIRBEIGE_RUN_SECONDS=${AIRBEIGE_RUN_SECONDS}
     "AIRBEIGE_LOG_FILE=\"${AIRBEIGE_LOG_FILE}\"")
