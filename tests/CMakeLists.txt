@@ -14,6 +14,7 @@ airbeige_test(test_timeline)
 airbeige_test(test_volume)
 airbeige_test(test_session)
 airbeige_test(test_queue)
+airbeige_test(test_ring)
 
 # ALAC round trips need Apple's encoder.
 add_executable(test_alac test_alac.c alac_encode.cpp)
