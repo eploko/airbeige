@@ -91,7 +91,7 @@ Everything is allocated at start-up, at task time: the playback ring (4 seconds 
 | Base64 | Own, about 40 lines | n/a | AirPlay omits `=` padding in both directions |
 | ALAC | Apple's ALAC decoder (`macosforge/alac`) | Apache 2.0 | Allocates only in `Init()`; written for PowerPC. A small C++ class. Fallback: David Hammerton's `alac.c` (MIT-style), which must not use its `alac_set_info` on a big-endian host |
 | Bonjour | Apple mDNSResponder-170 core with its Mac OS 9 layer | Apache 2.0 | Proven in the Bonjour spike. Needs a rename of Open Transport's `uid_t`, `gid_t` and `dev_t` around `OpenTptClient.h`, four empty wide-area DNS hooks, and a two-phase exit (`mDNS_StartExit`, wait for `mDNS_ExitNow`, `mDNS_FinalExit`); the `mDNS_Close` macro skips the goodbyes |
-| Device ID | The G4's Ethernet MAC address, from `OTInetGetInterfaceInfo` (`fHWAddr`) | n/a | The header declares the field; whether OT 2.8.3 fills it is checked in plan step 2 |
+| Device ID | The G4's Ethernet MAC address, from `OTInetGetInterfaceInfo` (`fHWAddr`) | n/a | Verified on the G4: OT 2.8.3 fills it (interface info version 3, 6 bytes, in Apple's 00:03:93 range) |
 
 Third-party code is vendored as git subtrees with upstream history, so local changes stay visible and upstream can still be merged.
 
@@ -99,7 +99,7 @@ Third-party code is vendored as git subtrees with upstream history, so local cha
 
 1. **macOS may hold two RTSP connections open at once** (the first `OPTIONS` and the session). The server handles at least two.
 2. **The Sound Manager's output latency** below our buffers is unknown. It shifts every deadline by a constant, so it must be measured (plan step 6).
-3. **G4 performance** of RSA and ALAC is unmeasured. RSA runs twice per session at task time; ALAC must decode 352 frames in well under 8 ms.
+3. **G4 performance of ALAC** is unmeasured: it must decode 352 frames in well under 8 ms. The crypto is measured (plan step 2): 54 ms per RSA operation, two per session at task time, and 36 µs of AES per packet, in an optimised build. Unoptimised, RSA took 468 ms, so builds default to Release.
 4. **Stalled event loop** delays RTSP replies. A sender might drop the session if a reply is very late.
 5. **Sync packet rate and the latency macOS uses** are not yet observed.
 6. **Apple may drop classic AirPlay** from its senders. There is no mitigation short of AirPlay 2, which is out of scope.
@@ -109,7 +109,7 @@ Third-party code is vendored as git subtrees with upstream history, so local cha
 Each step ends in a check that either passes or tells us the design must change.
 
 1. **Portable core with host tests.** Base64, RTSP request parsing and response building, SDP parsing, the challenge block, BearSSL wrappers, the clock model, the deadline and drift arithmetic, and the volume mapping. *Check:* host unit tests pass, including the challenge signature and OAEP decryption matching OpenSSL output for the same key, and the clock model recovering a simulated offset and ±200 ppm drift. Passed 2026-12-02: 7 test programs on the host, all modules compile for the G4 with Retro68. The signer reproduces an Apple-Response made by OpenSSL byte for byte, macOS's real session key decrypts, the clock model predicts ±200 ppm drift within 0.5 ms three seconds ahead, and in a two-hour simulation at 200 ppm single-frame corrections hold the error within 2.03 ms.
-2. **Crypto on the G4.** Build BearSSL and the wrappers with Retro68 and run the same test vectors on the G4. *Check:* identical signature and decrypted key, with timings logged; the device ID read from `fHWAddr`.
+2. **Crypto on the G4.** Build BearSSL and the wrappers with Retro68 and run the same test vectors on the G4. *Check:* identical signature and decrypted key, with timings logged; the device ID read from `fHWAddr`. Passed 2026-12-02: all 51 host test cases pass unchanged on the G4, including the byte-for-byte signature and the session key; timings as in risk 3; the MAC address is read.
 3. **Challenge spike.** Bonjour `_raop._tcp` plus an RTSP server that answers `OPTIONS` and `ANNOUNCE`. *Check:* "Media G4" appears in the Mac's Sound › Output; starting playback gets past the challenge to an `ANNOUNCE` whose AES key decrypts to 16 bytes, logged on the G4.
 4. **Session and timing.** `SETUP`, `RECORD`, the three UDP ports, timing requests and sync packets. *Check:* the clock offset settles (logged), sync packets arrive, and the session stays up for 5 minutes.
 5. **Decode.** AES and ALAC on received packets into the ring. *Check:* no decode errors over 5 minutes, decode time per packet logged well under 8 ms, and a captured buffer matches the source audio when written out and compared on the Mac.
