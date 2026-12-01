@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "clock.h"
 
 /* When each RTP timestamp must be heard, from the sender's sync packets,
    after shairport-sync 5.6.3 (rtp.c:331-521, 1119-1146). Integer-only, so the
@@ -35,5 +36,16 @@ int ab_timeline_apply_sync(ab_timeline *tl, const uint8_t *packet, size_t len,
 /* The sender time at which the frame with this RTP timestamp must be heard.
    RTP timestamps wrap; differences are taken as signed 32-bit. */
 int64_t ab_timeline_deadline_remote_us(const ab_timeline *tl, uint32_t rtp);
+
+/* Playback scheduling, combining the timeline with a clock estimate (both
+   valid). Integer-only, for the Sound Manager callback. */
+
+/* The RTP timestamp due to be heard at a local time. */
+uint32_t ab_timeline_rtp_at_local(const ab_timeline *tl, const ab_clock_estimate *clock, int64_t local_us);
+
+/* How late the frame stamped rtp will be if it is heard at a local time:
+   positive is late, negative early. Clamped to the int32 range. */
+int32_t ab_timeline_lateness_us(const ab_timeline *tl, const ab_clock_estimate *clock,
+	uint32_t rtp, int64_t heard_local_us);
 
 #endif

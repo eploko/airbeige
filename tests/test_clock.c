@@ -35,7 +35,7 @@ static int Exchange(ab_clock *clock, const Sender *s, double sent_local,
 static long long ErrorUs(const ab_clock *clock, const Sender *s, double local_us)
 {
 	double truth = SenderTime(s, local_us);
-	return (long long)ab_clock_local_to_remote(clock, (int64_t)local_us) - (long long)(truth + 0.5);
+	return (long long)ab_clock_local_to_remote(&clock->estimate, (int64_t)local_us) - (long long)(truth + 0.5);
 }
 
 static unsigned gSeed = 12345;
@@ -63,7 +63,7 @@ static void recovers_the_offset_from_a_symmetric_exchange(void)
 	ab_clock clock;
 	ab_clock_init(&clock);
 	CHECK_EQ_INT(Exchange(&clock, &s, 1e6, 5000, 1000, 5000), 1);
-	CHECK(clock.valid);
+	CHECK(clock.estimate.valid);
 	CHECK(ErrorUs(&clock, &s, 1e6 + 11000) >= -1 && ErrorUs(&clock, &s, 1e6 + 11000) <= 1);
 }
 
@@ -86,7 +86,7 @@ static void discards_very_slow_exchanges(void)
 	ab_clock clock;
 	ab_clock_init(&clock);
 	CHECK_EQ_INT(Exchange(&clock, &s, 1e6, 100000, 0, 100000), 0);
-	CHECK(!clock.valid);
+	CHECK(!clock.estimate.valid);
 	CHECK_EQ_INT(Exchange(&clock, &s, 2e6, 99000, 0, 99000), 1);
 }
 
@@ -106,7 +106,7 @@ static void tracks_drift_between_the_clocks(void)
 		ab_clock_init(&clock);
 		for (t = 1e6; t < 121e6; t += 3e6)
 			Exchange(&clock, &s, t, 500 + Jitter(2000), 200, 500 + Jitter(2000));
-		CHECK(clock.drift_ppb > (int32_t)(drifts[d] * 1e9) - 20000 && clock.drift_ppb < (int32_t)(drifts[d] * 1e9) + 20000);
+		CHECK(clock.estimate.drift_ppb > (int32_t)(drifts[d] * 1e9) - 20000 && clock.estimate.drift_ppb < (int32_t)(drifts[d] * 1e9) + 20000);
 		err = ErrorUs(&clock, &s, 124e6);
 		CHECK(err > -500 && err < 500);
 	}
@@ -122,9 +122,9 @@ static void converts_both_ways_consistently(void)
 	int64_t local = 90000000, remote;
 	ab_clock_init(&clock);
 	for (t = 1e6; t < 61e6; t += 3e6) Exchange(&clock, &s, t, 1000, 200, 1000);
-	remote = ab_clock_local_to_remote(&clock, local);
-	CHECK(ab_clock_remote_to_local(&clock, remote) - local >= -1);
-	CHECK(ab_clock_remote_to_local(&clock, remote) - local <= 1);
+	remote = ab_clock_local_to_remote(&clock.estimate, local);
+	CHECK(ab_clock_remote_to_local(&clock.estimate, remote) - local >= -1);
+	CHECK(ab_clock_remote_to_local(&clock.estimate, remote) - local <= 1);
 }
 
 /* The request must be what senders expect from shairport-sync: 80 D2 00 07

@@ -103,6 +103,32 @@ static void handles_rtp_wraparound(void)
 	CHECK_EQ_INT(ab_timeline_deadline_remote_us(&tl, 0xFFFFFE00u), 1000000 - 256LL * 1000000 / 44100);
 }
 
+/* Playback asks two questions: which frame is due at a moment, and how late
+   a frame will be if heard at a moment. With the sender's clock offset and
+   running 200 ppm fast, the answers must agree with each other and with the
+   deadlines, so a frame chosen for a moment is never early or late. */
+static void schedules_frames_against_the_senders_clock(void)
+{
+	ab_clock_estimate clock = { 1, 5000000, 3976200192LL * 1000000LL, 200000 };
+	ab_timeline tl = { 1, 88200, 1150860632u, 3976200192LL * 1000000LL + 7000000 };
+	int64_t t;
+	int ok = 1;
+
+	for (t = 5000000; t < 5000000 + 600 * 1000000LL; t += 37 * 1000000LL) {
+		uint32_t rtp = ab_timeline_rtp_at_local(&tl, &clock, t);
+		int32_t late = ab_timeline_lateness_us(&tl, &clock, rtp, t);
+		/* Picking a whole frame rounds down: at most one frame (22.7 us) early. */
+		if (late < -1 || late > 23) ok = 0;
+		if (ab_timeline_lateness_us(&tl, &clock, rtp, t + 1000) - late < 999
+			|| ab_timeline_lateness_us(&tl, &clock, rtp, t + 1000) - late > 1001) ok = 0;
+	}
+	CHECK(ok);
+	/* The anchor frame is due at sender time offset + 7 s: local t with
+	   t + 200e-6 * (t - 5 s) = 7 s, that is t = 6,999,600.08 us. */
+	CHECK_EQ_INT(ab_timeline_rtp_at_local(&tl, &clock, 6999601), 1150860632u);
+	CHECK_EQ_INT(ab_timeline_rtp_at_local(&tl, &clock, 6999599), 1150860631u);
+}
+
 static ab_drift_action Feed(ab_drift *d, int count, int32_t error_us)
 {
 	ab_drift_action a = AB_DRIFT_NONE;
@@ -192,6 +218,7 @@ int main(void)
 	RUN(clamps_latency_to_the_announce_bounds);
 	RUN(ignores_other_packets_and_impossible_latencies);
 	RUN(handles_rtp_wraparound);
+	RUN(schedules_frames_against_the_senders_clock);
 	RUN(waits_to_settle_before_correcting);
 	RUN(corrects_by_one_frame_beyond_two_milliseconds);
 	RUN(ignores_a_single_outlier);

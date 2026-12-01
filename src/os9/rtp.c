@@ -310,7 +310,7 @@ static void DrainControl(void)
 	const ab_queued_packet *p;
 	while ((p = ab_queue_peek(&gControlQueue)) != NULL) {
 		/* As in shairport-sync, sync packets wait for a clock estimate. */
-		if (gClock.valid && ab_timeline_apply_sync(&gTimeline, p->data, p->len,
+		if (gClock.estimate.valid && ab_timeline_apply_sync(&gTimeline, p->data, p->len,
 				gStream.min_latency, gStream.max_latency, gStream.airplay_version)) {
 			gSyncs++;
 			if (gTimeline.latency != gLoggedLatency) {
@@ -325,12 +325,12 @@ static void DrainControl(void)
 
 static void LogStatus(int64_t now)
 {
-	int64_t offset = gClock.valid ? ab_clock_local_to_remote(&gClock, now) - now : 0;
+	int64_t offset = gClock.estimate.valid ? ab_clock_local_to_remote(&gClock.estimate, now) - now : 0;
 	ab_log("Status: %lu audio packets (%lu gaps, %lu other), last RTP %lu; %lu syncs; "
 		"clock %s, %d samples, offset moved %ld us, drift %ld ppb; queues dropped %lu/%lu",
 		(unsigned long)gAudioPackets, (unsigned long)gAudioGaps, (unsigned long)gAudioOther,
-		(unsigned long)gLastRtp, (unsigned long)gSyncs, gClock.valid ? "valid" : "not yet valid",
-		gClock.count, (long)(gLoggedOffset ? offset - gLoggedOffset : 0), (long)gClock.drift_ppb,
+		(unsigned long)gLastRtp, (unsigned long)gSyncs, gClock.estimate.valid ? "valid" : "not yet valid",
+		gClock.count, (long)(gLoggedOffset ? offset - gLoggedOffset : 0), (long)gClock.estimate.drift_ppb,
 		(unsigned long)gTimingQueue.dropped, (unsigned long)gControlQueue.dropped);
 	gLoggedOffset = offset;
 }
@@ -356,9 +356,9 @@ void ab_rtp_get_stats(ab_rtp_stats *stats)
 	stats->audio_other = gAudioOther;
 	stats->syncs = gSyncs;
 	stats->timing_replies = gTimingReplies;
-	stats->clock_valid = gClock.valid;
+	stats->clock_valid = gClock.estimate.valid;
 	stats->clock_samples = gClock.count;
-	stats->drift_ppb = gClock.drift_ppb;
+	stats->drift_ppb = gClock.estimate.drift_ppb;
 	stats->latency = gTimeline.latency;
 	stats->decoded = gDecoded;
 	stats->decode_errors = gDecodeErrors;
@@ -374,7 +374,7 @@ uint32_t ab_rtp_read(uint32_t rtp, uint32_t frames, int16_t *out)
 
 int64_t ab_rtp_local_to_remote(int64_t local_us)
 {
-	return ab_clock_local_to_remote(&gClock, local_us);
+	return ab_clock_local_to_remote(&gClock.estimate, local_us);
 }
 
 static void Close(Endpoint *e)

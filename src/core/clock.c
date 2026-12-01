@@ -15,13 +15,14 @@ void ab_clock_init(ab_clock *clock)
 }
 
 /* Integer-only: safe in any context. */
-static int64_t OffsetAt(const ab_clock *clock, int64_t local_us)
+static int64_t OffsetAt(const ab_clock_estimate *e, int64_t local_us)
 {
-	return clock->anchor_offset_us + (int64_t)clock->drift_ppb * (local_us - clock->anchor_local_us) / 1000000000;
+	return e->anchor_offset_us + (int64_t)e->drift_ppb * (local_us - e->anchor_local_us) / 1000000000;
 }
 
 static void Publish(ab_clock *clock)
 {
+	ab_clock_estimate *e = &clock->estimate;
 	const ab_clock_sample *best = &clock->samples[0];
 	int i;
 	int64_t oldest = clock->samples[0].local_us, newest = oldest;
@@ -33,9 +34,9 @@ static void Publish(ab_clock *clock)
 		if (s->local_us > newest) newest = s->local_us;
 	}
 
-	clock->anchor_local_us = best->local_us;
-	clock->anchor_offset_us = best->offset_us;
-	clock->drift_ppb = 0;
+	e->anchor_local_us = best->local_us;
+	e->anchor_offset_us = best->offset_us;
+	e->drift_ppb = 0;
 
 	/* Drift: least squares over the samples that were not badly delayed (within
 	   twice the best dispersion), anchored at their centroid. Coordinates are
@@ -57,14 +58,14 @@ static void Publish(ab_clock *clock)
 				double slope = (n * sxy - sx * sy) / den; /* offset change per local microsecond */
 				double ppb = slope * 1e9;
 				if (ppb > -AB_CLOCK_MAX_DRIFT_PPB && ppb < AB_CLOCK_MAX_DRIFT_PPB) {
-					clock->drift_ppb = (int32_t)(ppb < 0 ? ppb - 0.5 : ppb + 0.5);
-					clock->anchor_local_us = best->local_us + (int64_t)(sx / n);
-					clock->anchor_offset_us = best->offset_us + (int64_t)(sy / n);
+					e->drift_ppb = (int32_t)(ppb < 0 ? ppb - 0.5 : ppb + 0.5);
+					e->anchor_local_us = best->local_us + (int64_t)(sx / n);
+					e->anchor_offset_us = best->offset_us + (int64_t)(sy / n);
 				}
 			}
 		}
 	}
-	clock->valid = 1;
+	e->valid = 1;
 }
 
 int ab_clock_add_exchange(ab_clock *clock, int64_t local_sent_us, int64_t local_received_us,
@@ -97,19 +98,19 @@ int ab_clock_add_exchange(ab_clock *clock, int64_t local_sent_us, int64_t local_
 	return 1;
 }
 
-int64_t ab_clock_local_to_remote(const ab_clock *clock, int64_t local_us)
+int64_t ab_clock_local_to_remote(const ab_clock_estimate *e, int64_t local_us)
 {
-	return local_us + OffsetAt(clock, local_us);
+	return local_us + OffsetAt(e, local_us);
 }
 
-int64_t ab_clock_remote_to_local(const ab_clock *clock, int64_t remote_us)
+int64_t ab_clock_remote_to_local(const ab_clock_estimate *e, int64_t remote_us)
 {
 	/* Solve local = remote - offset(local) by fixed-point iteration. Each step
 	   shrinks the error by the drift (at most 1e-3), so two steps take a guess
 	   that is off by milliseconds to well under a microsecond. */
-	int64_t local = remote_us - clock->anchor_offset_us;
-	local = remote_us - OffsetAt(clock, local);
-	return remote_us - OffsetAt(clock, local);
+	int64_t local = remote_us - e->anchor_offset_us;
+	local = remote_us - OffsetAt(e, local);
+	return remote_us - OffsetAt(e, local);
 }
 
 static uint64_t Be64(const uint8_t *p)
