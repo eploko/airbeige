@@ -31,6 +31,7 @@ ab_drift_action ab_drift_update(ab_drift *drift, int32_t error_us, uint32_t fram
 		second_highest = highest;
 	}
 	centred = (int32_t)(((int64_t)second_lowest + second_highest) / 2);
+	drift->centred_us = centred;
 
 	/* Big errors act only on a full, one-sided history: a single delayed
 	   callback must not throw audio away. */

@@ -167,6 +167,7 @@ static void ignores_a_single_outlier(void)
 	ab_drift_init(&d);
 	Feed(&d, 39, 0);
 	CHECK_EQ_INT(Feed(&d, 1, 100000), AB_DRIFT_NONE);
+	CHECK_EQ_INT(d.centred_us, 0); /* the smoothed error ignores it too */
 }
 
 /* Large errors resynchronise only when the whole history agrees on the side;

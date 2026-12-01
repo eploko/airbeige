@@ -18,7 +18,9 @@ typedef struct {
 	uint32_t repeated_frames;   /* drift: frames repeated (we were early) */
 	uint32_t resyncs;           /* jumps after consistent errors over 50 ms */
 	int32_t last_lateness_us;
-	int32_t lateness_min_us, lateness_max_us; /* since the last ab_playback_reset_range */
+	int32_t lateness_min_us, lateness_max_us; /* raw, since the last ab_playback_reset_range */
+	int32_t centred_min_us, centred_max_us;   /* the drift module's smoothed error, same period */
+	uint32_t spikes;                          /* buffers with raw lateness beyond 3 ms, same period */
 	int32_t queue_error;        /* first error queueing a buffer at interrupt time, if any */
 } ab_playback_stats;
 

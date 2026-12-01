@@ -27,6 +27,7 @@ typedef struct {
 	int count;
 	int next;
 	uint32_t frames_played;
+	int32_t centred_us; /* the smoothed error the last decision used */
 } ab_drift;
 
 void ab_drift_init(ab_drift *drift);

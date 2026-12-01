@@ -71,10 +71,15 @@ static void Fill(Buffer *b)
 		gStarted = 1;
 	} else {
 		int32_t late = ab_timeline_lateness_us(&s.timeline, &s.clock, gNextRtp, heard);
+		ab_drift_action action;
 		gStats.last_lateness_us = late;
 		if (late < gStats.lateness_min_us) gStats.lateness_min_us = late;
 		if (late > gStats.lateness_max_us) gStats.lateness_max_us = late;
-		switch (ab_drift_update(&gDrift, late, BUFFER_FRAMES)) {
+		if (late > 3000 || late < -3000) gStats.spikes++;
+		action = ab_drift_update(&gDrift, late, BUFFER_FRAMES);
+		if (gDrift.centred_us < gStats.centred_min_us) gStats.centred_min_us = gDrift.centred_us;
+		if (gDrift.centred_us > gStats.centred_max_us) gStats.centred_max_us = gDrift.centred_us;
+		switch (action) {
 		case AB_DRIFT_DROP_FRAME: step = BUFFER_FRAMES + 1; gStats.dropped_frames++; break;
 		case AB_DRIFT_INSERT_FRAME: step = BUFFER_FRAMES - 1; gStats.repeated_frames++; break;
 		case AB_DRIFT_SKIP_AHEAD:
@@ -126,8 +131,7 @@ int ab_playback_start(void)
 
 	if (gChannel) return 1;
 	memset((void *)&gStats, 0, sizeof(gStats));
-	gStats.lateness_min_us = INT32_MAX;
-	gStats.lateness_max_us = INT32_MIN;
+	ab_playback_reset_range();
 	gStarted = 0;
 	gStopping = 0;
 	for (i = 0; i < BUFFER_COUNT; i++) {
@@ -191,8 +195,9 @@ void ab_playback_get_stats(ab_playback_stats *stats)
 
 void ab_playback_reset_range(void)
 {
-	gStats.lateness_min_us = INT32_MAX;
-	gStats.lateness_max_us = INT32_MIN;
+	gStats.lateness_min_us = gStats.centred_min_us = INT32_MAX;
+	gStats.lateness_max_us = gStats.centred_max_us = INT32_MIN;
+	gStats.spikes = 0;
 }
 
 void ab_playback_set_channel_volume(uint16_t level)
