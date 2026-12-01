@@ -24,6 +24,7 @@ typedef struct {
 	int number;
 	uint8_t peer[4];             /* the sender's IPv4 address */
 	int streaming;               /* this connection's session owns the UDP side */
+	int changed_volume;          /* restore the system volume when this connection ends */
 } Connection;
 
 static EndpointRef gListener = kOTInvalidEndpointRef;
@@ -31,6 +32,10 @@ static Connection gConnections[MAX_CONNECTIONS];
 static uint8_t gIpv4[4], gDeviceId[6];
 static ab_ports gPorts;
 static int gNextNumber = 1;
+
+/* The system volume before AirBeige first changed it, to put back afterwards. */
+static long gSavedVolume;
+static int gVolumeSaved;
 
 static const char *MethodName(ab_rtsp_method m)
 {
@@ -74,11 +79,48 @@ static void StartStreaming(Connection *c)
 	c->streaming = 1;
 }
 
+static void SetVolume(Connection *c, int32_t cdb)
+{
+	uint16_t level = ab_volume_level(cdb);
+	long abs_cdb = cdb < 0 ? -(long)cdb : (long)cdb;
+	OSErr err;
+	if (!gVolumeSaved && GetDefaultOutputVolume(&gSavedVolume) == noErr) {
+		gVolumeSaved = 1;
+		ab_log("Volume: saved the system volume, 0x%08lx, to restore later", gSavedVolume);
+	}
+	err = SetDefaultOutputVolume(((long)level << 16) | level);
+	c->changed_volume = 1;
+	ab_log("Volume: %s%ld.%02ld dB -> system volume %u/256%s", cdb < 0 ? "-" : "",
+		abs_cdb / 100, abs_cdb % 100, level, err ? " (failed)" : "");
+}
+
+/* When a connection that changed the volume ends, put the saved volume back,
+   unless another session is playing: then it takes over the restoring. */
+static void RestoreVolume(Connection *c)
+{
+	int i;
+	if (!c->changed_volume) return;
+	c->changed_volume = 0;
+	for (i = 0; i < MAX_CONNECTIONS; i++) {
+		Connection *other = &gConnections[i];
+		if (other != c && other->ep != kOTInvalidEndpointRef && other->streaming) {
+			other->changed_volume = 1;
+			return;
+		}
+	}
+	if (gVolumeSaved) {
+		OSErr err = SetDefaultOutputVolume(gSavedVolume);
+		ab_log("Volume: restored the system volume to 0x%08lx%s", gSavedVolume, err ? " (failed)" : "");
+		gVolumeSaved = 0;
+	}
+}
+
 static void Close(Connection *c, const char *why)
 {
 	if (c->ep == kOTInvalidEndpointRef) return;
 	ab_log("RTSP %d: closed (%s)", c->number, why);
 	if (c->streaming) StopStreaming(c);
+	RestoreVolume(c);
 	OTCloseProvider(c->ep);
 	c->ep = kOTInvalidEndpointRef;
 	c->len = 0;
@@ -112,11 +154,7 @@ static void AfterRequest(Connection *c, const ab_rtsp_request *req)
 	if (req->method == AB_RTSP_RECORD && s->recording && s->setup && !c->streaming) StartStreaming(c);
 	if (req->method == AB_RTSP_TEARDOWN && c->streaming) StopStreaming(c);
 	if (s->volume_set) {
-		long cdb = (long)s->volume_cdb;
-		uint16_t level = ab_volume_level(s->volume_cdb);
-		OSErr err = SetDefaultOutputVolume(((long)level << 16) | level);
-		ab_log("Volume: %s%ld.%02ld dB -> system volume %u/256%s", cdb < 0 ? "-" : "",
-			(cdb < 0 ? -cdb : cdb) / 100, (cdb < 0 ? -cdb : cdb) % 100, level, err ? " (failed)" : "");
+		SetVolume(c, s->volume_cdb);
 		s->volume_set = 0;
 	}
 	if (s->flush_pending) {
@@ -203,6 +241,7 @@ static void Accept(void)
 	c->len = 0;
 	c->number = gNextNumber++;
 	c->streaming = 0;
+	c->changed_volume = 0;
 	c->peer[0] = (uint8_t)(peer.fHost >> 24);
 	c->peer[1] = (uint8_t)(peer.fHost >> 16);
 	c->peer[2] = (uint8_t)(peer.fHost >> 8);
