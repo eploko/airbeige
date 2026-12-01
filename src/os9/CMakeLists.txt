@@ -12,6 +12,7 @@ add_library(mdns STATIC
     mdns_stubs.c
     mdns_log.c)
 target_include_directories(mdns PUBLIC "${MDNS}/mDNSCore" "${MDNS}/mDNSMacOS9")
+target_link_libraries(mdns PUBLIC airbeige_core) # mdns_log.c uses the core's packet queue
 target_compile_definitions(mdns PUBLIC MDNS_ONLYSYSTEMTASK=0 MDNS_DEBUGMSGS=0)
 # The OS 9 layer reports errors with DebugStr, which freezes a Mac without
 # MacsBug; route it into our log instead (mdns_log.c).
