@@ -1,0 +1,44 @@
+#ifndef AIRBEIGE_RTP_H
+#define AIRBEIGE_RTP_H
+
+#include <stdint.h>
+#include "session.h"
+
+/* The UDP side of a session: audio, control (sync) and timing endpoints with
+   Open Transport notifiers, the timing exchange that feeds the clock model,
+   and the timeline built from sync packets. Open Transport must be
+   initialised. All functions here are for task time; the notifiers are
+   internal. */
+
+/* Binds the three endpoints. Returns 1 on success. */
+int ab_rtp_open(const ab_ports *ports);
+
+/* Starts a session with a sender (IPv4 address in network byte order). */
+void ab_rtp_start(const uint8_t sender_ipv4[4], uint16_t sender_control_port,
+	uint16_t sender_timing_port, const ab_stream *stream);
+
+/* Ends the session; the endpoints stay open for the next one. */
+void ab_rtp_stop(void);
+
+/* Call from the event loop: sends timing requests, applies timing replies
+   and sync packets, and logs a status line every 10 seconds. */
+void ab_rtp_idle(void);
+
+/* What the receiver has seen in the current session. */
+typedef struct {
+	uint32_t audio_packets, audio_gaps, audio_other;
+	uint32_t syncs, timing_replies;
+	int clock_valid;
+	int clock_samples;
+	int32_t drift_ppb;
+	uint32_t latency;
+} ab_rtp_stats;
+
+void ab_rtp_get_stats(ab_rtp_stats *stats);
+
+/* The sender's clock at a local time, from the clock model (microseconds). */
+int64_t ab_rtp_local_to_remote(int64_t local_us);
+
+void ab_rtp_close(void);
+
+#endif

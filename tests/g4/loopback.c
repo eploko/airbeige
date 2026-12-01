@@ -1,0 +1,236 @@
+/* G4 loopback test for the UDP side of a session (plan step 4), runnable
+   without a Mac: the real receiver (src/os9/rtp.c) talks to a fake sender in
+   the same application over the G4's own address.
+
+   The fake sender's clock runs 100 ppm fast and is offset by about 124 years,
+   like an NTP clock against Microseconds(). It answers timing requests inside
+   its notifier, so the exchange is as symmetric as a real one; it sends a sync
+   packet every second (latency 77175 + 11025 = 88200 frames, as macOS 27) and
+   audio-shaped packets at 44.1 kHz in 352-frame packets.
+
+   Checks after 60 s go to "out": timing replies, clock validity and accuracy,
+   drift, sync packets and latency, audio packets without gaps. */
+#include <stdio.h>
+#include <string.h>
+#include <Events.h>
+#include <Files.h> /* Universal Interfaces 3.4: before OpenTransportProviders.h */
+#include <OpenTransport.h>
+#include <OpenTransportProviders.h>
+#include <Timer.h>
+#include "log.h"
+#include "netinfo.h"
+#include "rtp.h"
+
+#define RUN_SECONDS 60
+#define DRIFT_PPM 100
+#define SENDER_OFFSET_US 3900000000000000LL
+#define RTP_BASE 1150860632u
+#define FRAMES_PER_PACKET 352
+
+static const ab_ports kReceiver = { 6000, 6001, 6002 };
+enum { kSenderAudio = 7000, kSenderControl = 7001, kSenderTiming = 7002 };
+
+static EndpointRef gAudioOut, gControlOut, gTimingResponder;
+static InetHost gSelf;
+static int64_t gStartLocal;
+static volatile uint32_t gTimingAnswered;
+
+static int64_t NowUs(void)
+{
+	UnsignedWide w;
+	Microseconds(&w);
+	return (int64_t)(((uint64_t)w.hi << 32) | w.lo);
+}
+
+/* The fake sender's clock, integer-only so the notifier can use it. */
+static int64_t SenderUs(int64_t local_us)
+{
+	return local_us + SENDER_OFFSET_US + local_us / (1000000 / DRIFT_PPM);
+}
+
+static void PutNtp(uint8_t *p, int64_t us)
+{
+	uint64_t seconds = (uint64_t)us / 1000000u;
+	uint64_t fraction = (((uint64_t)us % 1000000u) << 32) / 1000000u;
+	uint64_t ntp = (seconds << 32) | fraction;
+	int i;
+	for (i = 0; i < 8; i++) p[i] = (uint8_t)(ntp >> (56 - 8 * i));
+}
+
+static void Put32(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+}
+
+/* RTP time of the frame playing at the sender now. */
+static uint32_t RtpNow(int64_t local_us)
+{
+	int64_t elapsed = SenderUs(local_us) - SenderUs(gStartLocal);
+	return RTP_BASE + (uint32_t)(elapsed * 44100 / 1000000);
+}
+
+static void Send(EndpointRef ep, uint16_t port, const uint8_t *data, size_t len)
+{
+	InetAddress to;
+	TUnitData ud;
+	OTInitInetAddress(&to, port, gSelf);
+	memset(&ud, 0, sizeof(ud));
+	ud.addr.len = sizeof(to);
+	ud.addr.buf = (UInt8 *)&to;
+	ud.udata.len = len;
+	ud.udata.buf = (UInt8 *)data;
+	OTSndUData(ep, &ud);
+}
+
+/* Answers timing requests at once, at notifier time, like a real sender. */
+static pascal void TimingResponder(void *context, OTEventCode code, OTResult result, void *cookie)
+{
+	uint8_t req[64], reply[32];
+	InetAddress from;
+	TUnitData ud;
+	OTFlags flags;
+	(void)context; (void)result; (void)cookie;
+	if (code != T_DATA) return;
+	for (;;) {
+		int64_t received;
+		memset(&ud, 0, sizeof(ud));
+		ud.addr.maxlen = sizeof(from);
+		ud.addr.buf = (UInt8 *)&from;
+		ud.udata.maxlen = sizeof(req);
+		ud.udata.buf = req;
+		if (OTRcvUData(gTimingResponder, &ud, &flags) != kOTNoError) break;
+		received = SenderUs(NowUs());
+		if (ud.udata.len < 32 || req[1] != 0xD2) continue;
+		memset(reply, 0, sizeof(reply));
+		reply[0] = 0x80; reply[1] = 0xD3; reply[3] = 0x07;
+		memcpy(reply + 8, req + 24, 8);
+		PutNtp(reply + 16, received);
+		PutNtp(reply + 24, SenderUs(NowUs()));
+		memset(&ud, 0, sizeof(ud));
+		ud.addr.len = sizeof(from);
+		ud.addr.buf = (UInt8 *)&from;
+		ud.udata.len = sizeof(reply);
+		ud.udata.buf = reply;
+		OTSndUData(gTimingResponder, &ud);
+		gTimingAnswered++;
+	}
+}
+
+static EndpointRef OpenUdp(uint16_t port, OTNotifyProcPtr notifier)
+{
+	InetAddress addr;
+	TBind req;
+	OSStatus err;
+	EndpointRef ep = OTOpenEndpoint(OTCreateConfiguration(kUDPName), 0, NULL, &err);
+	if (err) return kOTInvalidEndpointRef;
+	OTSetSynchronous(ep);
+	OTInitInetAddress(&addr, port, 0);
+	memset(&req, 0, sizeof(req));
+	req.addr.len = sizeof(addr);
+	req.addr.buf = (UInt8 *)&addr;
+	if (OTBind(ep, &req, NULL) != kOTNoError) { OTCloseProvider(ep); return kOTInvalidEndpointRef; }
+	if (notifier) {
+		OTInstallNotifier(ep, NewOTNotifyUPP(notifier), NULL);
+		OTSetAsynchronous(ep);
+	}
+	OTSetNonBlocking(ep);
+	return ep;
+}
+
+static int gFailures;
+static void Check(int ok, const char *what)
+{
+	ab_log("%s %s", ok ? "PASS" : "FAIL", what);
+	if (!ok) gFailures++;
+}
+
+int main(void)
+{
+	uint8_t ipv4[4], mac[6], packet[1036];
+	ab_stream stream;
+	ab_rtp_stats st;
+	EventRecord e;
+	int64_t now, next_sync, error_us;
+	uint32_t audio_sent = 0;
+	uint16_t seq = 1000;
+	char line[160];
+
+	ab_log_open("out");
+	if (InitOpenTransport() != noErr || !ab_netinfo(ipv4, mac)) { ab_log("FAIL no network"); ab_log_close(); return 1; }
+	gSelf = ((InetHost)ipv4[0] << 24) | ((InetHost)ipv4[1] << 16) | ((InetHost)ipv4[2] << 8) | ipv4[3];
+
+	gAudioOut = OpenUdp(kSenderAudio, NULL);
+	gControlOut = OpenUdp(kSenderControl, NULL);
+	gTimingResponder = OpenUdp(kSenderTiming, TimingResponder);
+	if (gAudioOut == kOTInvalidEndpointRef || gControlOut == kOTInvalidEndpointRef
+		|| gTimingResponder == kOTInvalidEndpointRef || !ab_rtp_open(&kReceiver)) {
+		ab_log("FAIL could not open UDP endpoints");
+		ab_log_close();
+		return 1;
+	}
+
+	memset(&stream, 0, sizeof(stream));
+	stream.announced = 1;
+	stream.min_latency = 11025;
+	stream.max_latency = 88200;
+	stream.airplay_version = 1005;
+	gStartLocal = NowUs();
+	ab_rtp_start(ipv4, kSenderControl, kSenderTiming, &stream);
+
+	next_sync = gStartLocal;
+	memset(packet, 0x5A, sizeof(packet));
+	for (;;) {
+		now = NowUs();
+		if (now - gStartLocal >= RUN_SECONDS * 1000000LL) break;
+		WaitNextEvent(everyEvent, &e, 0, NULL);
+		ab_rtp_idle();
+		if (now >= next_sync) {
+			uint8_t sync[20];
+			uint32_t rtp = RtpNow(now);
+			sync[0] = 0x80; sync[1] = 0xD4; sync[2] = 0; sync[3] = 4;
+			Put32(sync + 4, rtp - 77175);
+			PutNtp(sync + 8, SenderUs(now));
+			Put32(sync + 16, rtp);
+			Send(gControlOut, kReceiver.control, sync, sizeof(sync));
+			next_sync += 1000000;
+		}
+		/* Audio-shaped packets at the real rate, caught up each pass. */
+		while ((int64_t)audio_sent * FRAMES_PER_PACKET * 1000000 / 44100 < now - gStartLocal) {
+			packet[0] = 0x80; packet[1] = 0x60;
+			packet[2] = (uint8_t)(seq >> 8); packet[3] = (uint8_t)seq;
+			Put32(packet + 4, RTP_BASE + audio_sent * FRAMES_PER_PACKET);
+			Put32(packet + 8, 0x12345678);
+			Send(gAudioOut, kReceiver.audio, packet, sizeof(packet));
+			audio_sent++;
+			seq++;
+		}
+	}
+
+	now = NowUs();
+	ab_rtp_get_stats(&st);
+	error_us = ab_rtp_local_to_remote(now) - SenderUs(now);
+
+	snprintf(line, sizeof(line), "timing replies: %lu (answered %lu)", (unsigned long)st.timing_replies, (unsigned long)gTimingAnswered);
+	Check(st.timing_replies >= 15, line);
+	snprintf(line, sizeof(line), "clock valid with %d samples", st.clock_samples);
+	Check(st.clock_valid, line);
+	snprintf(line, sizeof(line), "clock error now: %ld us (want within 1000)", (long)error_us);
+	Check(error_us > -1000 && error_us < 1000, line);
+	snprintf(line, sizeof(line), "drift: %ld ppb (sender runs at %d ppm, so want %d +- 20000)", (long)st.drift_ppb, DRIFT_PPM, DRIFT_PPM * 1000);
+	Check(st.drift_ppb > DRIFT_PPM * 1000 - 20000 && st.drift_ppb < DRIFT_PPM * 1000 + 20000, line);
+	snprintf(line, sizeof(line), "sync packets applied: %lu, latency %lu frames (want 88200)", (unsigned long)st.syncs, (unsigned long)st.latency);
+	Check(st.syncs >= 50 && st.latency == 88200, line);
+	snprintf(line, sizeof(line), "audio packets: %lu of %lu sent, %lu gaps, %lu other",
+		(unsigned long)st.audio_packets, (unsigned long)audio_sent, (unsigned long)st.audio_gaps, (unsigned long)st.audio_other);
+	Check(st.audio_packets + 2 >= audio_sent && st.audio_gaps == 0 && st.audio_other == 0, line);
+
+	ab_rtp_stop();
+	ab_rtp_close();
+	OTCloseProvider(gAudioOut);
+	OTCloseProvider(gControlOut);
+	OTCloseProvider(gTimingResponder);
+	CloseOpenTransport();
+	ab_log("%s: %d failure%s", gFailures ? "FAILED" : "PASSED", gFailures, gFailures == 1 ? "" : "s");
+	ab_log_close();
+	return 0;
+}

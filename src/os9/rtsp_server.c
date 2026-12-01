@@ -5,6 +5,8 @@
 #include <OpenTransport.h>
 #include <OpenTransportProviders.h>
 #include "log.h"
+#include "rtp.h"
+#include "volume.h"
 #include "rtsp.h"
 #include "session.h"
 
@@ -18,6 +20,8 @@ typedef struct {
 	size_t len;
 	ab_session session;
 	int number;
+	uint8_t peer[4];             /* the sender's IPv4 address */
+	int streaming;               /* this connection's session owns the UDP side */
 } Connection;
 
 static EndpointRef gListener = kOTInvalidEndpointRef;
@@ -53,6 +57,10 @@ static void Close(Connection *c, const char *why)
 {
 	if (c->ep == kOTInvalidEndpointRef) return;
 	ab_log("RTSP %d: closed (%s)", c->number, why);
+	if (c->streaming) {
+		ab_rtp_stop();
+		c->streaming = 0;
+	}
 	OTCloseProvider(c->ep);
 	c->ep = kOTInvalidEndpointRef;
 	c->len = 0;
@@ -66,6 +74,7 @@ static int Send(Connection *c, const char *data, size_t len)
 	OTSetBlocking(c->ep);
 	r = OTSnd(c->ep, (void *)data, len, 0);
 	OTSetNonBlocking(c->ep);
+	if (r != (OTResult)len) ab_log("RTSP %d: OTSnd returned %ld for %lu bytes", c->number, (long)r, (unsigned long)len);
 	return r == (OTResult)len;
 }
 
@@ -76,6 +85,36 @@ static void LogStream(const ab_stream *s)
 		(unsigned long)s->fmtp[7], (unsigned long)s->fmtp[11],
 		s->encrypted ? "encrypted, 16-byte AES key recovered" : "unencrypted",
 		(unsigned long)s->min_latency, (unsigned long)s->max_latency, s->airplay_version);
+}
+
+/* Acts on what the request changed in the session. */
+static void AfterRequest(Connection *c, const ab_rtsp_request *req)
+{
+	ab_session *s = &c->session;
+	if (req->method == AB_RTSP_RECORD && s->recording && s->setup && !c->streaming) {
+		int i;
+		for (i = 0; i < MAX_CONNECTIONS; i++)
+			if (gConnections[i].streaming) {
+				ab_rtp_stop();
+				gConnections[i].streaming = 0;
+			}
+		ab_rtp_start(c->peer, s->sender_control_port, s->sender_timing_port, &s->stream);
+		c->streaming = 1;
+	}
+	if (req->method == AB_RTSP_TEARDOWN && c->streaming) {
+		ab_rtp_stop();
+		c->streaming = 0;
+	}
+	if (s->volume_set) {
+		long cdb = (long)s->volume_cdb;
+		ab_log("Volume: %s%ld.%02ld dB requested (level %u; not applied yet)", cdb < 0 ? "-" : "",
+			(cdb < 0 ? -cdb : cdb) / 100, (cdb < 0 ? -cdb : cdb) % 100, ab_volume_level(s->volume_cdb));
+		s->volume_set = 0;
+	}
+	if (s->flush_pending) {
+		ab_log("Flush: to RTP time %lu (not acted on yet)", (unsigned long)s->flush_rtptime);
+		s->flush_pending = 0;
+	}
 }
 
 static void Process(Connection *c)
@@ -99,6 +138,7 @@ static void Process(Connection *c)
 			ab_rtsp_header(&req, "Apple-Challenge", &challenge) ? " (challenge)" : "",
 			reply_len ? StatusLength(reply) : 16, reply_len ? reply + 9 : "(reply too long)");
 		if (req.method == AB_RTSP_ANNOUNCE && c->session.stream.announced) LogStream(&c->session.stream);
+		AfterRequest(c, &req);
 		if (!reply_len || !Send(c, reply, reply_len)) {
 			Close(c, "send failed");
 			return;
@@ -150,6 +190,11 @@ static void Accept(void)
 	c->ep = ep;
 	c->len = 0;
 	c->number = gNextNumber++;
+	c->streaming = 0;
+	c->peer[0] = (uint8_t)(peer.fHost >> 24);
+	c->peer[1] = (uint8_t)(peer.fHost >> 16);
+	c->peer[2] = (uint8_t)(peer.fHost >> 8);
+	c->peer[3] = (uint8_t)peer.fHost;
 	ab_session_init(&c->session, gIpv4, gDeviceId, &gPorts);
 	ab_log("RTSP %d: connection from %d.%d.%d.%d", c->number,
 		(int)(peer.fHost >> 24) & 255, (int)(peer.fHost >> 16) & 255, (int)(peer.fHost >> 8) & 255, (int)peer.fHost & 255);

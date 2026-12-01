@@ -3,9 +3,13 @@
 
 Sends the OPTIONS with Apple-Challenge and then the ANNOUNCE that macOS sent in
 the session recorded in tests/vectors_macos27.h, on one connection, the way a
-sender would. Retries the connection for up to 30 s while the receiver starts.
+sender would. With --session it continues with macOS's SETUP, then RECORD, a
+volume SET_PARAMETER, a pause of a few seconds and TEARDOWN. No audio is sent.
+Retries the connection for up to 30 s while the receiver starts. Behind a
+proxy that accepts connections on the receiver's behalf, retrying cannot
+tell; --wait N first sleeps N seconds instead.
 
-Usage: rtsp_probe.py <host> [port]
+Usage: rtsp_probe.py [--session] [--wait N] <host> [port]
 """
 import pathlib
 import re
@@ -53,11 +57,20 @@ def connect(host, port):
 
 
 def main():
-    if len(sys.argv) not in (2, 3):
+    args = sys.argv[1:]
+    session = "--session" in args
+    args = [a for a in args if a != "--session"]
+    if "--wait" in args:
+        i = args.index("--wait")
+        time.sleep(float(args[i + 1]))
+        del args[i:i + 2]
+    if len(args) not in (1, 2):
         sys.exit(__doc__)
-    host, port = sys.argv[1], int(sys.argv[2]) if len(sys.argv) == 3 else 5000
+    host, port = args[0], int(args[1]) if len(args) == 2 else 5000
     challenge = c_string("kMacChallenge")
     sdp = c_string("kMacAnnounceSdp")
+    transport = c_string("kMacSetupTransport")
+    volume = "volume: -20.000000\r\n"
     requests = [
         "OPTIONS * RTSP/1.0\r\n"
         f"Apple-Challenge: {challenge}\r\nCSeq: 3\r\nDACP-ID: 908989CD41437BB0\r\n"
@@ -65,8 +78,20 @@ def main():
         f"ANNOUNCE rtsp://{host}/1 RTSP/1.0\r\nContent-Length: {len(sdp)}\r\n"
         "Content-Type: application/sdp\r\nCSeq: 4\r\nUser-Agent: AirPlay/1005.13.5\r\n\r\n" + sdp,
     ]
+    if session:
+        requests += [
+            f"SETUP rtsp://{host}/1 RTSP/1.0\r\nTransport: {transport}\r\nCSeq: 5\r\n\r\n",
+            f"RECORD rtsp://{host}/1 RTSP/1.0\r\nCSeq: 6\r\nRTP-Info: seq=5518;rtptime=1150881518\r\n\r\n",
+            f"SET_PARAMETER rtsp://{host}/1 RTSP/1.0\r\nContent-Length: {len(volume)}\r\n"
+            f"Content-Type: text/parameters\r\nCSeq: 7\r\n\r\n{volume}",
+            None,
+            f"TEARDOWN rtsp://{host}/1 RTSP/1.0\r\nCSeq: 8\r\n\r\n",
+        ]
     with connect(host, port) as sock:
         for request in requests:
+            if request is None:
+                time.sleep(5)
+                continue
             sock.sendall(request.encode("latin-1"))
             print(read_reply(sock), end="")
             print("----")

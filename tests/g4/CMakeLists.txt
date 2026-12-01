@@ -15,3 +15,12 @@ target_link_libraries(AirBeigeG4Tests airbeige_core)
 # Timings and the Open Transport hardware address, on the real G4.
 add_application(AirBeigeG4Bench bench.c)
 target_link_libraries(AirBeigeG4Bench airbeige_core -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib)
+
+# The UDP side of a session against a fake sender on the G4's own address.
+add_application(AirBeigeG4Loopback CONSOLE
+    loopback.c
+    "${CMAKE_SOURCE_DIR}/src/os9/rtp.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/netinfo.c")
+target_include_directories(AirBeigeG4Loopback PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
+target_link_libraries(AirBeigeG4Loopback airbeige_core -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib)
