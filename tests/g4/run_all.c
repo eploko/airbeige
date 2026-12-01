@@ -10,6 +10,7 @@ int test_sdp_main(void);
 int test_clock_main(void);
 int test_timeline_main(void);
 int test_volume_main(void);
+int test_session_main(void);
 
 static int Run(const char *name, int (*test)(void))
 {
@@ -31,6 +32,7 @@ int main(void)
 	failures += Run("test_clock", test_clock_main);
 	failures += Run("test_timeline", test_timeline_main);
 	failures += Run("test_volume", test_volume_main);
+	failures += Run("test_session", test_session_main);
 	fprintf(stderr, "== all: %d failure%s\n", failures, failures == 1 ? "" : "s");
 	fclose(stderr);
 	return 0;

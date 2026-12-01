@@ -1,0 +1,118 @@
+#include "session.h"
+
+#include <string.h>
+#include "airplay_crypto.h"
+#include "base64.h"
+#include "timeline.h"
+
+static const char kPublic[] =
+	"ANNOUNCE, SETUP, RECORD, PAUSE, FLUSH, TEARDOWN, OPTIONS, GET_PARAMETER, SET_PARAMETER";
+
+/* The TXT entries a working classic receiver advertised to macOS 27 in our
+   tests (shairport-sync's set), minus md. */
+static const char *const kTxt[] = {
+	"txtvers=1", "ch=2", "cn=0,1", "et=0,1", "ek=1", "sv=false", "da=true", "sr=44100",
+	"ss=16", "vn=65537", "tp=TCP,UDP", "vs=105.1", "am=AirBeige", "fv=76400.10",
+	"sf=0x4", "pw=false"
+};
+
+void ab_session_init(ab_session *session, const uint8_t ipv4[4], const uint8_t device_id[6])
+{
+	memset(session, 0, sizeof(*session));
+	memcpy(session->ipv4, ipv4, 4);
+	memcpy(session->device_id, device_id, 6);
+}
+
+/* ANNOUNCE: describe the stream and hand over its key. Returns the status code. */
+static int Announce(ab_session *session, const ab_rtsp_request *req)
+{
+	ab_sdp sdp;
+	ab_stream stream;
+	ab_span user_agent;
+
+	if (!ab_sdp_parse(req->body, &sdp)) return 456;
+	memset(&stream, 0, sizeof(stream));
+	stream.codec = sdp.codec;
+	memcpy(stream.fmtp, sdp.fmtp, sizeof(stream.fmtp));
+	stream.encrypted = sdp.encrypted;
+	stream.min_latency = sdp.min_latency;
+	stream.max_latency = sdp.max_latency;
+	if (sdp.encrypted) {
+		if (!ab_decrypt_session_key(sdp.rsaaeskey.ptr, sdp.rsaaeskey.len, stream.aes_key)) return 456;
+		if (ab_base64_decode(sdp.aesiv.ptr, sdp.aesiv.len, stream.aes_iv, sizeof(stream.aes_iv)) != 16) return 456;
+	}
+	if (ab_rtsp_header(req, "User-Agent", &user_agent))
+		stream.airplay_version = ab_airplay_version(user_agent.ptr, user_agent.len);
+	stream.announced = 1;
+	session->stream = stream;
+	return 200;
+}
+
+size_t ab_session_handle(ab_session *session, const ab_rtsp_request *req, char *out, size_t cap)
+{
+	char apple_response[400];
+	const char *response = NULL;
+	ab_span challenge;
+	ab_rtsp_response resp;
+	int code;
+
+	if (ab_rtsp_header(req, "Apple-Challenge", &challenge)
+		&& ab_apple_response(challenge.ptr, challenge.len, session->ipv4, session->device_id,
+			apple_response, sizeof(apple_response)))
+		response = apple_response;
+
+	switch (req->method) {
+	case AB_RTSP_OPTIONS:
+		ab_rtsp_response_begin(&resp, out, cap, 200, req, response);
+		ab_rtsp_response_header(&resp, "Public", kPublic);
+		return ab_rtsp_response_finish(&resp, NULL, 0);
+	case AB_RTSP_ANNOUNCE:
+		code = Announce(session, req);
+		ab_rtsp_response_begin(&resp, out, cap, code, req, response);
+		return ab_rtsp_response_finish(&resp, NULL, 0);
+	case AB_RTSP_TEARDOWN:
+		session->stream.announced = 0;
+		session->close_after_reply = 1;
+		ab_rtsp_response_begin(&resp, out, cap, 200, req, response);
+		ab_rtsp_response_header(&resp, "Connection", "close");
+		return ab_rtsp_response_finish(&resp, NULL, 0);
+	default:
+		ab_rtsp_response_begin(&resp, out, cap, 501, req, response);
+		return ab_rtsp_response_finish(&resp, NULL, 0);
+	}
+}
+
+size_t ab_session_bad_request(char *out, size_t cap)
+{
+	ab_rtsp_response resp;
+	ab_rtsp_response_begin(&resp, out, cap, 400, NULL, NULL);
+	return ab_rtsp_response_finish(&resp, NULL, 0);
+}
+
+size_t ab_raop_instance_name(const uint8_t device_id[6], const char *name, char *out, size_t cap)
+{
+	static const char kHex[] = "0123456789ABCDEF";
+	size_t name_len = strlen(name), i;
+
+	if (cap < 12 + 1 + name_len + 1) return 0;
+	for (i = 0; i < 6; i++) {
+		out[2 * i] = kHex[device_id[i] >> 4];
+		out[2 * i + 1] = kHex[device_id[i] & 15];
+	}
+	out[12] = '@';
+	memcpy(out + 13, name, name_len + 1);
+	return 13 + name_len;
+}
+
+size_t ab_raop_txt_record(uint8_t *out, size_t cap)
+{
+	size_t len = 0, i;
+	for (i = 0; i < sizeof(kTxt) / sizeof(kTxt[0]); i++) {
+		size_t n = strlen(kTxt[i]);
+		if (len + 1 + n > cap) return 0;
+		out[len++] = (uint8_t)n;
+		memcpy(out + len, kTxt[i], n);
+		len += n;
+	}
+	return len;
+}

@@ -50,6 +50,7 @@ add_library(airbeige_core STATIC
     src/core/timeline.c
     src/core/drift.c
     src/core/volume.c
+    src/core/session.c
     "${AIRBEIGE_KEY_C}"
 )
 target_include_directories(airbeige_core PUBLIC src/core)

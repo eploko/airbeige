@@ -2,6 +2,7 @@
 #include "airport_key.h"
 #include "base64.h"
 #include "check.h"
+#include "rsa_check.h"
 #include "vectors_macos27.h"
 
 /* The made-up receiver address kAppleResponse is signed for: fe80::aaa:bbbb:cccc:dddd. */
@@ -16,21 +17,6 @@ static void hex_to_bytes(const char *hex, uint8_t *out)
 		sscanf(hex + 2 * i, "%2x", &v);
 		out[i] = (uint8_t)v;
 	}
-}
-
-/* Undoes a PKCS#1 v1.5 type-1 signature with the public key, returning the
-   signed data. A different code path from signing, so it checks it independently. */
-static size_t recover_signed_data(const uint8_t sig[AB_RSA_BYTES], uint8_t *data)
-{
-	uint8_t em[AB_RSA_BYTES];
-	size_t i;
-	memcpy(em, sig, sizeof(em));
-	if (!br_rsa_i31_public(em, sizeof(em), &ab_airport_public_key)) return 0;
-	if (em[0] != 0x00 || em[1] != 0x01) return 0;
-	for (i = 2; i < sizeof(em) && em[i] == 0xFF; i++) {}
-	if (i == sizeof(em) || em[i] != 0x00) return 0;
-	memcpy(data, em + i + 1, sizeof(em) - i - 1);
-	return sizeof(em) - i - 1;
 }
 
 /* The block layout decides whether macOS accepts the receiver: challenge,
