@@ -64,3 +64,16 @@ add_application(AirBeigeG4Loss CONSOLE
 target_compile_definitions(AirBeigeG4Loss PRIVATE DROP_EVERY=50)
 target_include_directories(AirBeigeG4Loss PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
 target_link_libraries(AirBeigeG4Loss airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib)
+
+# The muted playback test with the receiver's event loop stalled for 10 s (plan step 9).
+add_application(AirBeigeG4Stall CONSOLE
+    loopback.c
+    "${CMAKE_SOURCE_DIR}/tests/alac_encode.cpp"
+    "${CMAKE_SOURCE_DIR}/src/os9/rtp.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/playback.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/netinfo.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/size.r")
+target_compile_definitions(AirBeigeG4Stall PRIVATE PLAYBACK_TEST STALL_TEST)
+target_include_directories(AirBeigeG4Stall PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
+target_link_libraries(AirBeigeG4Stall airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib -lSoundLib)

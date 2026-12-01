@@ -302,8 +302,15 @@ int main(void)
 	for (;;) {
 		now = NowUs();
 		if (now - gStartLocal >= RUN_SECONDS * 1000000LL) break;
-		WaitNextEvent(everyEvent, &e, 0, NULL);
-		ab_rtp_idle();
+#ifdef STALL_TEST
+		/* From 35 s to 45 s the receiver's event loop stalls, as when a menu is
+		   held: no events, no receiver work at task time. The sender carries on. */
+		if (now - gStartLocal < 35000000 || now - gStartLocal >= 45000000)
+#endif
+		{
+			WaitNextEvent(everyEvent, &e, 0, NULL);
+			ab_rtp_idle();
+		}
 		if (now >= next_sync) {
 			uint8_t sync[20];
 			uint32_t rtp = RtpNow(now);
