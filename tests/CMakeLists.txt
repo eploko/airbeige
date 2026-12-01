@@ -6,3 +6,4 @@ function(airbeige_test name)
 endfunction()
 
 airbeige_test(test_base64)
+airbeige_test(test_crypto)
