@@ -1,0 +1,245 @@
+#include "rtsp_server.h"
+
+#include <string.h>
+#include <Files.h> /* Universal Interfaces 3.4: before OpenTransportProviders.h */
+#include <OpenTransport.h>
+#include <OpenTransportProviders.h>
+#include "log.h"
+#include "rtsp.h"
+#include "session.h"
+
+#define MAX_CONNECTIONS 4   /* macOS may keep its first OPTIONS connection open beside the session */
+#define BUFFER_BYTES 8192
+#define REPLY_BYTES 2048
+
+typedef struct {
+	EndpointRef ep;
+	char buf[BUFFER_BYTES];
+	size_t len;
+	ab_session session;
+	int number;
+} Connection;
+
+static EndpointRef gListener = kOTInvalidEndpointRef;
+static Connection gConnections[MAX_CONNECTIONS];
+static uint8_t gIpv4[4], gDeviceId[6];
+static int gNextNumber = 1;
+
+static const char *MethodName(ab_rtsp_method m)
+{
+	switch (m) {
+	case AB_RTSP_OPTIONS: return "OPTIONS";
+	case AB_RTSP_ANNOUNCE: return "ANNOUNCE";
+	case AB_RTSP_SETUP: return "SETUP";
+	case AB_RTSP_RECORD: return "RECORD";
+	case AB_RTSP_SET_PARAMETER: return "SET_PARAMETER";
+	case AB_RTSP_GET_PARAMETER: return "GET_PARAMETER";
+	case AB_RTSP_FLUSH: return "FLUSH";
+	case AB_RTSP_TEARDOWN: return "TEARDOWN";
+	default: return "other";
+	}
+}
+
+/* Length of the status text after "RTSP/1.0 ", up to the end of the line. */
+static int StatusLength(const char *reply)
+{
+	int n = 0;
+	while (reply[9 + n] && reply[9 + n] != '\r') n++;
+	return n;
+}
+
+static void Close(Connection *c, const char *why)
+{
+	if (c->ep == kOTInvalidEndpointRef) return;
+	ab_log("RTSP %d: closed (%s)", c->number, why);
+	OTCloseProvider(c->ep);
+	c->ep = kOTInvalidEndpointRef;
+	c->len = 0;
+}
+
+/* Replies are small; send them in blocking mode so a short write cannot
+   leave half a reply behind. */
+static int Send(Connection *c, const char *data, size_t len)
+{
+	OTResult r;
+	OTSetBlocking(c->ep);
+	r = OTSnd(c->ep, (void *)data, len, 0);
+	OTSetNonBlocking(c->ep);
+	return r == (OTResult)len;
+}
+
+static void LogStream(const ab_stream *s)
+{
+	ab_log("  stream: %s, %lu frames per packet, %lu-bit, %lu channels, %lu Hz, %s, latency %lu..%lu, AirPlay %d",
+		s->codec == AB_CODEC_ALAC ? "ALAC" : "L16", (unsigned long)s->fmtp[1], (unsigned long)s->fmtp[3],
+		(unsigned long)s->fmtp[7], (unsigned long)s->fmtp[11],
+		s->encrypted ? "encrypted, 16-byte AES key recovered" : "unencrypted",
+		(unsigned long)s->min_latency, (unsigned long)s->max_latency, s->airplay_version);
+}
+
+static void Process(Connection *c)
+{
+	for (;;) {
+		long n = ab_rtsp_request_length(c->buf, c->len, sizeof(c->buf));
+		ab_rtsp_request req;
+		static char reply[REPLY_BYTES];
+		size_t reply_len;
+		ab_span challenge;
+
+		if (n == 0) return;
+		if (n < 0 || !ab_rtsp_parse(c->buf, (size_t)n, &req)) {
+			reply_len = ab_session_bad_request(reply, sizeof(reply));
+			Send(c, reply, reply_len);
+			Close(c, "bad request");
+			return;
+		}
+		reply_len = ab_session_handle(&c->session, &req, reply, sizeof(reply));
+		ab_log("RTSP %d: %s%s -> %.*s", c->number, MethodName(req.method),
+			ab_rtsp_header(&req, "Apple-Challenge", &challenge) ? " (challenge)" : "",
+			reply_len ? StatusLength(reply) : 16, reply_len ? reply + 9 : "(reply too long)");
+		if (req.method == AB_RTSP_ANNOUNCE && c->session.stream.announced) LogStream(&c->session.stream);
+		if (!reply_len || !Send(c, reply, reply_len)) {
+			Close(c, "send failed");
+			return;
+		}
+		memmove(c->buf, c->buf + n, c->len - (size_t)n);
+		c->len -= (size_t)n;
+		if (c->session.close_after_reply) {
+			Close(c, "teardown");
+			return;
+		}
+	}
+}
+
+static void Accept(void)
+{
+	TCall call;
+	InetAddress peer;
+	OSStatus err;
+	EndpointRef ep;
+	Connection *c = NULL;
+	int i;
+
+	memset(&call, 0, sizeof(call));
+	call.addr.maxlen = sizeof(peer);
+	call.addr.buf = (UInt8 *)&peer;
+	err = OTListen(gListener, &call);
+	if (err) return;
+	for (i = 0; i < MAX_CONNECTIONS; i++)
+		if (gConnections[i].ep == kOTInvalidEndpointRef) { c = &gConnections[i]; break; }
+	if (!c) {
+		OTSndDisconnect(gListener, &call);
+		ab_log("RTSP: refused a connection, all %d in use", MAX_CONNECTIONS);
+		return;
+	}
+	ep = OTOpenEndpoint(OTCreateConfiguration(kTCPName), 0, NULL, &err);
+	if (err) {
+		OTSndDisconnect(gListener, &call);
+		ab_log("RTSP: could not open an endpoint: %ld", (long)err);
+		return;
+	}
+	OTSetSynchronous(ep);
+	err = OTAccept(gListener, ep, &call);
+	if (err) {
+		OTCloseProvider(ep);
+		ab_log("RTSP: accept failed: %ld", (long)err);
+		return;
+	}
+	OTSetNonBlocking(ep);
+	c->ep = ep;
+	c->len = 0;
+	c->number = gNextNumber++;
+	ab_session_init(&c->session, gIpv4, gDeviceId);
+	ab_log("RTSP %d: connection from %d.%d.%d.%d", c->number,
+		(int)(peer.fHost >> 24) & 255, (int)(peer.fHost >> 16) & 255, (int)(peer.fHost >> 8) & 255, (int)peer.fHost & 255);
+}
+
+static void Poll(Connection *c)
+{
+	for (;;) {
+		OTResult event = OTLook(c->ep);
+		if (event == T_DATA) {
+			OTFlags flags;
+			OTResult r;
+			if (c->len == sizeof(c->buf)) {
+				Close(c, "request too large");
+				return;
+			}
+			r = OTRcv(c->ep, c->buf + c->len, sizeof(c->buf) - c->len, &flags);
+			if (r > 0) {
+				c->len += (size_t)r;
+				Process(c);
+				if (c->ep == kOTInvalidEndpointRef) return;
+			} else if (r != kOTNoDataErr) {
+				Close(c, "receive error");
+				return;
+			}
+		} else if (event == T_DISCONNECT) {
+			OTRcvDisconnect(c->ep, NULL);
+			Close(c, "sender disconnected");
+			return;
+		} else if (event == T_ORDREL) {
+			OTRcvOrderlyDisconnect(c->ep);
+			OTSndOrderlyDisconnect(c->ep);
+			Close(c, "sender closed");
+			return;
+		} else {
+			return;
+		}
+	}
+}
+
+int ab_rtsp_server_start(uint16_t port, const uint8_t ipv4[4], const uint8_t device_id[6])
+{
+	InetAddress addr;
+	TBind req;
+	OSStatus err;
+	int i;
+
+	memcpy(gIpv4, ipv4, 4);
+	memcpy(gDeviceId, device_id, 6);
+	for (i = 0; i < MAX_CONNECTIONS; i++) gConnections[i].ep = kOTInvalidEndpointRef;
+
+	/* tilisten queues incoming connections so they can be accepted one at a time. */
+	gListener = OTOpenEndpoint(OTCreateConfiguration("tilisten," kTCPName), 0, NULL, &err);
+	if (err) {
+		ab_log("RTSP: could not open the listener: %ld", (long)err);
+		return 0;
+	}
+	OTSetSynchronous(gListener);
+	OTInitInetAddress(&addr, port, 0);
+	memset(&req, 0, sizeof(req));
+	req.addr.len = sizeof(addr);
+	req.addr.buf = (UInt8 *)&addr;
+	req.qlen = MAX_CONNECTIONS;
+	err = OTBind(gListener, &req, NULL);
+	if (err) {
+		ab_log("RTSP: could not bind port %u: %ld", port, (long)err);
+		OTCloseProvider(gListener);
+		gListener = kOTInvalidEndpointRef;
+		return 0;
+	}
+	OTSetNonBlocking(gListener);
+	ab_log("RTSP: listening on port %u", port);
+	return 1;
+}
+
+void ab_rtsp_server_idle(void)
+{
+	int i;
+	if (gListener == kOTInvalidEndpointRef) return;
+	if (OTLook(gListener) == T_LISTEN) Accept();
+	for (i = 0; i < MAX_CONNECTIONS; i++)
+		if (gConnections[i].ep != kOTInvalidEndpointRef) Poll(&gConnections[i]);
+}
+
+void ab_rtsp_server_stop(void)
+{
+	int i;
+	for (i = 0; i < MAX_CONNECTIONS; i++) Close(&gConnections[i], "shutting down");
+	if (gListener != kOTInvalidEndpointRef) {
+		OTUnbind(gListener);
+		OTCloseProvider(gListener);
+		gListener = kOTInvalidEndpointRef;
+	}
+}

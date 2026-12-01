@@ -58,6 +58,7 @@ target_link_libraries(airbeige_core PUBLIC bearssl m) # m: pow() in volume.c, on
 
 target_compile_options(airbeige_core PRIVATE -Wall -Wextra -Werror)
 if(CMAKE_SYSTEM_NAME MATCHES "Retro")
+    add_subdirectory(src/os9)
     add_subdirectory(tests/g4)
 else()
     enable_testing()

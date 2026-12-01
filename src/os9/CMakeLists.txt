@@ -1,0 +1,40 @@
+# The Mac OS 9 application. Built only with Retro68 (PowerPC, CFM).
+
+# Apple's mDNSResponder core and its Mac OS 9 layer, plus our stubs for the
+# wide-area DNS hooks the 2007 layer never implemented.
+set(MDNS "${CMAKE_SOURCE_DIR}/third_party/mdnsresponder")
+add_library(mdns STATIC
+    "${MDNS}/mDNSCore/mDNS.c"
+    "${MDNS}/mDNSCore/DNSCommon.c"
+    "${MDNS}/mDNSCore/uDNS.c"
+    "${MDNS}/mDNSCore/DNSDigest.c"
+    "${MDNS}/mDNSMacOS9/mDNSMacOS9.c"
+    mdns_stubs.c
+    mdns_log.c)
+target_include_directories(mdns PUBLIC "${MDNS}/mDNSCore" "${MDNS}/mDNSMacOS9")
+target_compile_definitions(mdns PUBLIC MDNS_ONLYSYSTEMTASK=0 MDNS_DEBUGMSGS=0)
+# The OS 9 layer reports errors with DebugStr, which freezes a Mac without
+# MacsBug; route it into our log instead (mdns_log.c).
+target_compile_definitions(mdns PRIVATE DebugStr=AirBeigeDebugStr)
+# Unoptimised: at -O3 the 2007 OS 9 layer registers nothing and reports
+# nothing (seen on the G4), probably state shared with Open Transport notifiers
+# without volatile. It handles a few packets a second; speed does not matter.
+target_compile_options(mdns PRIVATE -w -O0)
+
+# For testing through LaunchAPPL: run for a fixed time and log to "out".
+set(AIRBEIGE_RUN_SECONDS 0 CACHE STRING "Quit after this many seconds (0: run until Cmd-Q)")
+set(AIRBEIGE_LOG_FILE "AirBeige Log" CACHE STRING "Log file name, next to the application")
+
+add_application(AirBeige CONSOLE
+    main.c
+    log.c
+    netinfo.c
+    bonjour.c
+    rtsp_server.c)
+target_compile_definitions(AirBeige PRIVATE
+    AIRBEIGE_RUN_SECONDS=${AIRBEIGE_RUN_SECONDS}
+    "AIRBEIGE_LOG_FILE=\"${AIRBEIGE_LOG_FILE}\"")
+target_compile_options(AirBeige PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(AirBeige airbeige_core mdns
+    -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib
+    -lOpenTptUtilsAppPPC -lOpenTransportUtilLib -lUnicodeConverter -lTextCommon)

@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Replay macOS 27's captured AirPlay requests against a receiver and print the replies.
+
+Sends the OPTIONS with Apple-Challenge and then the ANNOUNCE that macOS sent in
+the session recorded in tests/vectors_macos27.h, on one connection, the way a
+sender would. Retries the connection for up to 30 s while the receiver starts.
+
+Usage: rtsp_probe.py <host> [port]
+"""
+import pathlib
+import re
+import socket
+import sys
+import time
+
+VECTORS = pathlib.Path(__file__).resolve().parent.parent / "tests" / "vectors_macos27.h"
+
+
+def c_string(name):
+    """Reads a C string constant from the vectors header."""
+    text = VECTORS.read_text()
+    match = re.search(r"static const char " + name + r"\[\] =((?:\s*\"(?:[^\"\\]|\\.)*\")+);", text)
+    if not match:
+        sys.exit(f"{name} not found in {VECTORS}")
+    parts = re.findall(r"\"((?:[^\"\\]|\\.)*)\"", match.group(1))
+    return "".join(parts).replace("\\r", "\r").replace("\\n", "\n")
+
+
+def read_reply(sock):
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = sock.recv(4096)
+        if not chunk:
+            return data.decode("latin-1")
+        data += chunk
+    head, _, body = data.partition(b"\r\n\r\n")
+    length = re.search(rb"Content-Length: (\d+)", head)
+    want = int(length.group(1)) if length else 0
+    while len(body) < want:
+        body += sock.recv(4096)
+    return (head + b"\r\n\r\n" + body).decode("latin-1")
+
+
+def connect(host, port):
+    deadline = time.time() + 30
+    while True:
+        try:
+            return socket.create_connection((host, port), timeout=10)
+        except OSError:
+            if time.time() > deadline:
+                raise
+            time.sleep(1)
+
+
+def main():
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__)
+    host, port = sys.argv[1], int(sys.argv[2]) if len(sys.argv) == 3 else 5000
+    challenge = c_string("kMacChallenge")
+    sdp = c_string("kMacAnnounceSdp")
+    requests = [
+        "OPTIONS * RTSP/1.0\r\n"
+        f"Apple-Challenge: {challenge}\r\nCSeq: 3\r\nDACP-ID: 908989CD41437BB0\r\n"
+        "Active-Remote: 3315071233\r\nUser-Agent: AirPlay/1005.13.5\r\n\r\n",
+        f"ANNOUNCE rtsp://{host}/1 RTSP/1.0\r\nContent-Length: {len(sdp)}\r\n"
+        "Content-Type: application/sdp\r\nCSeq: 4\r\nUser-Agent: AirPlay/1005.13.5\r\n\r\n" + sdp,
+    ]
+    with connect(host, port) as sock:
+        for request in requests:
+            sock.sendall(request.encode("latin-1"))
+            print(read_reply(sock), end="")
+            print("----")
+
+
+if __name__ == "__main__":
+    main()
