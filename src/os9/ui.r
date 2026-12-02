@@ -7,6 +7,8 @@
 #include "Dialogs.r"
 #include "Controls.r"
 
+/* A MENU's enable flags here are 31 bits for items 31 down to 1, so item n
+   is bit n - 1: 0x7FFFFFFD clears bit 1, disabling item 2. */
 resource 'MBAR' (128) {
 	{ 128, 129, 130, 131 }
 };
@@ -20,7 +22,7 @@ resource 'MENU' (128, "Apple") {
 };
 
 resource 'MENU' (129, "File") {
-	129, textMenuProc, 0x7FFFFFFB, enabled, "File",
+	129, textMenuProc, 0x7FFFFFF5, enabled, "File",
 	{
 		"Open Key File…", noIcon, "O", noMark, plain;
 		"-", noIcon, noKey, noMark, plain;
@@ -109,7 +111,7 @@ resource 'DLOG' (129, "About") {
 resource 'DITL' (129, "About") {
 	{
 		{ 124, 250, 144, 320 }, Button { enabled, "OK" };
-		{ 124, 96, 144, 234 }, Button { enabled, "Acknowledgements…" };
+		{ 124, 70, 144, 236 }, Button { enabled, "Acknowledgements…" };
 		{ 12, 12, 116, 324 }, UserItem { disabled }
 	}
 };

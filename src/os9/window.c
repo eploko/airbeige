@@ -339,6 +339,25 @@ void ab_window_close(void)
 	gTriangle = NULL;
 }
 
+void ab_window_hide(void)
+{
+	if (gWindow) HideWindow(gWindow);
+}
+
+/* The window is found by its own reference: FrontWindow() only returns
+   visible windows, so a search from it never finds a hidden one. */
+void ab_window_show(void)
+{
+	if (!gWindow) return;
+	ShowWindow(gWindow);
+	SelectWindow(gWindow);
+}
+
+int ab_window_visible(void)
+{
+	return gWindow && ((WindowPeek)gWindow)->visible;
+}
+
 int ab_window_is(WindowRef w)
 {
 	return w && w == gWindow;

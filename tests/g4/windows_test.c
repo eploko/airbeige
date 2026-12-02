@@ -9,6 +9,7 @@
 #include <Events.h>
 #include <Fonts.h>
 #include <Menus.h>
+#include <Menus.h>
 #include <Resources.h>
 #include "about.h"
 #include "prefs_window.h"
@@ -48,6 +49,63 @@ static int Find(const char *text, long len, const char *what)
 	for (i = 0; i + n <= len; i++)
 		if (memcmp(text + i, what, (size_t)n) == 0) return 1;
 	return 0;
+}
+
+/* Every titled button leaves room around its label: Platinum buttons draw
+   their rounded ends inside the bounds, so a label needs about 12 pixels
+   clear on each side or it touches them. */
+static void ButtonsFit(DialogRef dialog, const char *name)
+{
+	short i, n = CountDITL(dialog), worst = 999;
+	char what[128], first[64] = "";
+	GrafPtr saved;
+	GetPort(&saved);
+	SetPort((GrafPtr)GetDialogPort(dialog));
+	UseThemeFont(kThemeSystemFont, smSystemScript);
+	for (i = 1; i <= n; i++) {
+		ControlHandle c;
+		short room;
+		if (GetDialogItemAsControl(dialog, i, &c) != noErr || !(**c).contrlTitle[0]) continue;
+		room = (short)((**c).contrlRect.right - (**c).contrlRect.left - StringWidth((**c).contrlTitle));
+		if (room < worst) {
+			worst = room;
+			memcpy(first, (**c).contrlTitle + 1, (**c).contrlTitle[0]);
+			first[(**c).contrlTitle[0]] = 0;
+		}
+	}
+	SetPort(saved);
+	snprintf(what, sizeof(what), "%s: every button label has 24 pixels to spare (tightest: \"%s\", %d)", name, first, worst);
+	Check(worst >= 24, what);
+}
+
+/* In every menu, separators are disabled and every other item enabled in the
+   resource; the application then dims items by state. */
+static void MenusMatch(void)
+{
+	short id, i;
+	char what[160];
+	for (id = 128; id <= 131; id++) {
+		MenuHandle m = GetMenu(id);
+		int ok = m != NULL;
+		what[0] = 0;
+		for (i = 1; m && i <= CountMItems(m); i++) {
+			Str255 text;
+			int separator, enabled;
+			GetMenuItemText(m, i, text);
+			separator = text[0] == 1 && text[1] == '-';
+			enabled = ((**m).enableFlags & (1L << i)) != 0;
+			if (enabled == separator) {
+				ok = 0;
+				snprintf(what, sizeof(what), "item %d (\"%.*s\") is %s", i, text[0], text + 1, enabled ? "enabled" : "disabled");
+				break;
+			}
+		}
+		{
+			char line[200];
+			snprintf(line, sizeof(line), "menu %d enables every item but separators%s%s", id, what[0] ? ": " : "", what);
+			Check(ok, line);
+		}
+	}
 }
 
 static short Height(WindowRef w)
@@ -101,6 +159,12 @@ int main(void)
 	ab_window_set_view(&view);
 	Show("status-playing", w);
 
+	/* The close box hides AirBeige's only window; the Window menu must bring it back. */
+	ab_window_hide();
+	Check(!((WindowPeek)w)->visible, "closing hides the window");
+	ab_window_show();
+	Check(((WindowPeek)w)->visible && FrontWindow() == w, "Window \xC4 AirBeige Status shows it again, in front");
+
 	{
 		/* Today's real figures, as the application formats them. */
 		static const char *const values[AB_VIEW_ROWS] = {
@@ -129,12 +193,14 @@ int main(void)
 	}
 
 	ab_window_close();
+	MenusMatch();
 
 	{
 		DialogRef about = ab_about_create(), licences;
 		Handle text = GetResource('TEXT', 128);
 		Check(about != NULL, "the About box opens");
 		if (about) {
+			ButtonsFit(about, "About");
 			DrawDialog(about);
 			Show("about", GetDialogWindow(about));
 			DisposeDialog(about);
@@ -150,6 +216,7 @@ int main(void)
 		licences = ab_acknowledgements_create();
 		Check(licences != NULL, "the Acknowledgements window opens");
 		if (licences) {
+			ButtonsFit(licences, "Acknowledgements");
 			DrawDialog(licences);
 			Show("acknowledgements", GetDialogWindow(licences));
 			DisposeDialog(licences);
@@ -173,6 +240,7 @@ int main(void)
 		prefs = ab_prefs_window_create(1, &file);
 		Check(prefs != NULL, "the Preferences dialog opens");
 		if (prefs) {
+			ButtonsFit(prefs, "Preferences");
 			DrawDialog(prefs);
 			Show("preferences", GetDialogWindow(prefs));
 			DisposeDialog(prefs);

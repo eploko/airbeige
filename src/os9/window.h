@@ -48,6 +48,12 @@ void ab_window_update(void);
 void ab_window_activate(int active);
 void ab_window_click(const EventRecord *e);
 
+/* The close box and File › Close Window hide the window; Window › AirBeige
+   Status shows it again, in front. */
+void ab_window_hide(void);
+void ab_window_show(void);
+int ab_window_visible(void);
+
 /* Shows the Open dialog and gives the chosen file to the handler. */
 void ab_window_choose_file(void);
 

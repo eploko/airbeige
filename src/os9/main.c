@@ -379,28 +379,14 @@ static void SavePosition(void)
 	ab_prefs_set_settings(&settings);
 }
 
-static void ShowStatusWindow(void)
-{
-	WindowRef w = FrontWindow();
-	for (w = FrontWindow(); w && !ab_window_is(w); w = (WindowRef)((WindowPeek)w)->nextWindow) {}
-	if (!w) return;
-	ShowWindow(w);
-	SelectWindow(w);
-}
-
-static void HideStatusWindow(void)
-{
-	WindowRef w;
-	for (w = FrontWindow(); w && !ab_window_is(w); w = (WindowRef)((WindowPeek)w)->nextWindow) {}
-	if (w) HideWindow(w);
-}
-
 static void AdjustMenus(void)
 {
 	MenuHandle file = GetMenuHandle(kFileMenu), edit = GetMenuHandle(kEditMenu);
 	short i;
 	if (gHaveKey) DisableItem(file, kOpenKeyItem);
 	else EnableItem(file, kOpenKeyItem);
+	if (ab_window_visible()) EnableItem(file, kCloseItem);
+	else DisableItem(file, kCloseItem);
 	for (i = 1; i < kPrefsItem; i++) DisableItem(edit, i);
 	EnableItem(edit, kPrefsItem);
 }
@@ -439,14 +425,14 @@ static void DoMenuCommand(long choice)
 		break;
 	case kFileMenu:
 		if (item == kOpenKeyItem) ab_window_choose_file();
-		else if (item == kCloseItem) HideStatusWindow();
+		else if (item == kCloseItem) ab_window_hide();
 		else if (item == kQuitItem) gQuit = 1;
 		break;
 	case kEditMenu:
 		if (item == kPrefsItem && ab_prefs_window_run()) ApplyLog();
 		break;
 	case kWindowMenu:
-		if (item == kStatusItem) ShowStatusWindow();
+		if (item == kStatusItem) ab_window_show();
 		break;
 	}
 	HiliteMenu(0);
@@ -469,7 +455,7 @@ static void MouseDown(const EventRecord *e)
 		if (ab_window_is(w)) SavePosition();
 		break;
 	case inGoAway:
-		if (TrackGoAway(w, e->where) && ab_window_is(w)) HideWindow(w);
+		if (TrackGoAway(w, e->where) && ab_window_is(w)) ab_window_hide();
 		break;
 	case inContent:
 		if (w != FrontWindow()) SelectWindow(w);
