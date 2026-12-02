@@ -1,8 +1,8 @@
 #include "airplay_crypto.h"
-#include "airport_key.h"
 #include "base64.h"
 #include "check.h"
 #include "rsa_check.h"
+#include "test_key.h"
 #include "vectors_macos27.h"
 
 /* The made-up receiver address kAppleResponse is signed for: fe80::aaa:bbbb:cccc:dddd. */
@@ -61,7 +61,7 @@ static void reproduces_an_openssl_apple_response(void)
 	CHECK_EQ_MEM(data, challenge, 16);
 	CHECK_EQ_MEM(data + 16, kReceiverIpv6, 16);
 
-	CHECK_EQ_INT(ab_rsa_sign_raw(data, len, ours), 1);
+	CHECK_EQ_INT(ab_rsa_sign_raw(ab_test_airport_key(), data, len, ours), 1);
 	CHECK_EQ_MEM(ours, sig, AB_RSA_BYTES);
 }
 
@@ -75,7 +75,7 @@ static void answers_a_challenge_for_an_ipv4_receiver(void)
 	char response[400];
 	size_t len;
 
-	CHECK_EQ_INT(ab_apple_response(kMacChallenge, strlen(kMacChallenge), ip, id, response, sizeof(response)), 342);
+	CHECK_EQ_INT(ab_apple_response(ab_test_airport_key(), kMacChallenge, strlen(kMacChallenge), ip, id, response, sizeof(response)), 342);
 	CHECK(strchr(response, '=') == NULL);
 
 	ab_base64_decode(kMacChallenge, strlen(kMacChallenge), challenge, sizeof(challenge));
@@ -93,10 +93,10 @@ static void refuses_bad_challenges_and_short_buffers(void)
 	const uint8_t ip[4] = { 192, 0, 2, 149 };
 	const uint8_t id[6] = { 0 };
 	char response[400];
-	CHECK_EQ_INT(ab_apple_response("not base64!", 11, ip, id, response, sizeof(response)), 0);
+	CHECK_EQ_INT(ab_apple_response(ab_test_airport_key(), "not base64!", 11, ip, id, response, sizeof(response)), 0);
 	/* 18 bytes: longer than any challenge shairport-sync answers. */
-	CHECK_EQ_INT(ab_apple_response("AAAAAAAAAAAAAAAAAAAAAAAA", 24, ip, id, response, sizeof(response)), 0);
-	CHECK_EQ_INT(ab_apple_response(kMacChallenge, strlen(kMacChallenge), ip, id, response, 342), 0);
+	CHECK_EQ_INT(ab_apple_response(ab_test_airport_key(), "AAAAAAAAAAAAAAAAAAAAAAAA", 24, ip, id, response, sizeof(response)), 0);
+	CHECK_EQ_INT(ab_apple_response(ab_test_airport_key(), kMacChallenge, strlen(kMacChallenge), ip, id, response, 342), 0);
 }
 
 /* macOS's real session key must decrypt under OAEP-SHA1 to 16 bytes. Random
@@ -107,12 +107,12 @@ static void decrypts_macos_real_session_key(void)
 	uint8_t key[16];
 	char tampered[sizeof(kMacRsaAesKey)];
 
-	CHECK_EQ_INT(ab_decrypt_session_key(kMacRsaAesKey, strlen(kMacRsaAesKey), key), 1);
+	CHECK_EQ_INT(ab_decrypt_session_key(ab_test_airport_key(), kMacRsaAesKey, strlen(kMacRsaAesKey), key), 1);
 
 	memcpy(tampered, kMacRsaAesKey, sizeof(tampered));
 	tampered[10] = tampered[10] == 'A' ? 'B' : 'A';
-	CHECK_EQ_INT(ab_decrypt_session_key(tampered, strlen(tampered), key), 0);
-	CHECK_EQ_INT(ab_decrypt_session_key(kMacAesIv, strlen(kMacAesIv), key), 0);
+	CHECK_EQ_INT(ab_decrypt_session_key(ab_test_airport_key(), tampered, strlen(tampered), key), 0);
+	CHECK_EQ_INT(ab_decrypt_session_key(ab_test_airport_key(), kMacAesIv, strlen(kMacAesIv), key), 0);
 }
 
 /* Audio packets: whole blocks decrypt with AES-128-CBC (NIST SP 800-38A F.2.2),

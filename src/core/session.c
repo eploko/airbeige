@@ -18,10 +18,11 @@ static const char *const kTxt[] = {
 	"sf=0x4", "pw=false"
 };
 
-void ab_session_init(ab_session *session, const uint8_t ipv4[4], const uint8_t device_id[6],
-	const ab_ports *ports)
+void ab_session_init(ab_session *session, const ab_airport_key *airport, const uint8_t ipv4[4],
+	const uint8_t device_id[6], const ab_ports *ports)
 {
 	memset(session, 0, sizeof(*session));
+	session->airport = airport;
 	memcpy(session->ipv4, ipv4, 4);
 	memcpy(session->device_id, device_id, 6);
 	session->ports = *ports;
@@ -69,7 +70,7 @@ static int Announce(ab_session *session, const ab_rtsp_request *req)
 	stream.min_latency = sdp.min_latency;
 	stream.max_latency = sdp.max_latency;
 	if (sdp.encrypted) {
-		if (!ab_decrypt_session_key(sdp.rsaaeskey.ptr, sdp.rsaaeskey.len, stream.aes_key)) return 456;
+		if (!ab_decrypt_session_key(session->airport, sdp.rsaaeskey.ptr, sdp.rsaaeskey.len, stream.aes_key)) return 456;
 		if (ab_base64_decode(sdp.aesiv.ptr, sdp.aesiv.len, stream.aes_iv, sizeof(stream.aes_iv)) != 16) return 456;
 	}
 	if (ab_rtsp_header(req, "User-Agent", &user_agent))
@@ -88,7 +89,7 @@ size_t ab_session_handle(ab_session *session, const ab_rtsp_request *req, char *
 	int code;
 
 	if (ab_rtsp_header(req, "Apple-Challenge", &challenge)
-		&& ab_apple_response(challenge.ptr, challenge.len, session->ipv4, session->device_id,
+		&& ab_apple_response(session->airport, challenge.ptr, challenge.len, session->ipv4, session->device_id,
 			apple_response, sizeof(apple_response)))
 		response = apple_response;
 

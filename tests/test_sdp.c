@@ -1,6 +1,7 @@
 #include "sdp.h"
 #include "airplay_crypto.h"
 #include "check.h"
+#include "test_key.h"
 #include "vectors_macos27.h"
 
 static ab_span Span(const char *text)
@@ -36,7 +37,7 @@ static void parsed_key_decrypts_to_a_session_key(void)
 	ab_sdp sdp;
 	uint8_t key[16];
 	CHECK_EQ_INT(ab_sdp_parse(Span(kMacAnnounceSdp), &sdp), 1);
-	CHECK_EQ_INT(ab_decrypt_session_key(sdp.rsaaeskey.ptr, sdp.rsaaeskey.len, key), 1);
+	CHECK_EQ_INT(ab_decrypt_session_key(ab_test_airport_key(), sdp.rsaaeskey.ptr, sdp.rsaaeskey.len, key), 1);
 }
 
 /* We advertise cn=0,1 and et=0,1 because macOS insists, so another sender may

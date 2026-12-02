@@ -10,9 +10,11 @@
 
 #include "session.h"
 
-/* udp_ports are the receiver's audio, control and timing ports, offered in SETUP. */
-int ab_rtsp_server_start(uint16_t port, const uint8_t ipv4[4], const uint8_t device_id[6],
-	const ab_ports *udp_ports);
+/* airport is the loaded AirPort Express key, which must stay in place while
+   the server runs. udp_ports are the receiver's audio, control and timing
+   ports, offered in SETUP. */
+int ab_rtsp_server_start(uint16_t port, const ab_airport_key *airport, const uint8_t ipv4[4],
+	const uint8_t device_id[6], const ab_ports *udp_ports);
 void ab_rtsp_server_idle(void);
 void ab_rtsp_server_stop(void);
 

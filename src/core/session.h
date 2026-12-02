@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "airport_key.h"
 #include "rtsp.h"
 #include "sdp.h"
 
@@ -33,6 +34,7 @@ typedef struct {
 } ab_ports;
 
 typedef struct {
+	const ab_airport_key *airport; /* signs Apple-Response and recovers stream keys */
 	uint8_t ipv4[4];             /* this receiver's address, as signed in Apple-Response */
 	uint8_t device_id[6];        /* the prefix of its Bonjour name */
 	ab_ports ports;
@@ -49,8 +51,8 @@ typedef struct {
 	int close_after_reply;       /* set by TEARDOWN */
 } ab_session;
 
-void ab_session_init(ab_session *session, const uint8_t ipv4[4], const uint8_t device_id[6],
-	const ab_ports *ports);
+void ab_session_init(ab_session *session, const ab_airport_key *airport, const uint8_t ipv4[4],
+	const uint8_t device_id[6], const ab_ports *ports);
 
 /* Answers one request into out. Returns the reply length, or 0 if the reply
    did not fit (the caller should then drop the connection). Any request

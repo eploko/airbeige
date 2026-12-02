@@ -9,24 +9,30 @@ endif()
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-# The AirPort Express key is not in the repository. Point AIRBEIGE_KEY_PEM at a
-# PKCS#1 PEM file; tools/extract_shairport_key.py writes one from a
-# shairport-sync checkout. The C version is generated into the build directory.
-set(AIRBEIGE_KEY_PEM "" CACHE FILEPATH "AirPort Express private key (PKCS#1 PEM)")
-if(NOT EXISTS "${AIRBEIGE_KEY_PEM}")
-    message(FATAL_ERROR
-        "AIRBEIGE_KEY_PEM must point at the AirPort Express key PEM file.\n"
-        "Create one with: python3 tools/extract_shairport_key.py <shairport-sync source dir> <key.pem>\n"
-        "then configure with -DAIRBEIGE_KEY_PEM=<key.pem>")
-endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-set(AIRBEIGE_KEY_C "${CMAKE_BINARY_DIR}/generated/airport_key.c")
-add_custom_command(
-    OUTPUT "${AIRBEIGE_KEY_C}"
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/generated"
-    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/gen_key_c.py" "${AIRBEIGE_KEY_PEM}" "${AIRBEIGE_KEY_C}"
-    DEPENDS "${AIRBEIGE_KEY_PEM}" "${CMAKE_SOURCE_DIR}/tools/gen_key_c.py"
-    COMMENT "Generating the AirPort Express key")
+
+# AirBeige contains no key: the user gives it the AirPort Express key at run
+# time. The tests that sign and decrypt need the key, and so do development
+# builds launched on the G4 through LaunchAPPL; for them, point
+# AIRBEIGE_KEY_PEM at a PKCS#1 PEM file (tools/extract_shairport_key.py writes
+# one from a shairport-sync checkout). It is compiled, as text, into the
+# airbeige_dev_key library in the build directory, never into a release.
+set(AIRBEIGE_KEY_PEM "" CACHE FILEPATH "AirPort Express key PEM, for tests and development builds only")
+if(EXISTS "${AIRBEIGE_KEY_PEM}")
+    file(READ "${AIRBEIGE_KEY_PEM}" AIRBEIGE_DEV_PEM)
+    string(REPLACE "\r" "" AIRBEIGE_DEV_PEM "${AIRBEIGE_DEV_PEM}")
+    string(STRIP "${AIRBEIGE_DEV_PEM}" AIRBEIGE_DEV_PEM)
+    string(REPLACE "\n" "\\n\"\n\"" AIRBEIGE_DEV_PEM "${AIRBEIGE_DEV_PEM}")
+    file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/generated/dev_key_pem.c" CONTENT
+        "/* Generated from AIRBEIGE_KEY_PEM. The AirPort Express key: never commit, never ship. */\nconst char ab_dev_key_pem[] =\n\"${AIRBEIGE_DEV_PEM}\\n\";\n")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${AIRBEIGE_KEY_PEM}")
+    add_library(airbeige_dev_key STATIC "${CMAKE_BINARY_DIR}/generated/dev_key_pem.c")
+    set(AIRBEIGE_HAVE_DEV_KEY ON)
+else()
+    message(WARNING "AIRBEIGE_KEY_PEM is not set: the tests that need the AirPort Express key "
+        "(test_crypto, test_sdp, test_session, test_airport_key, AirBeigeG4Tests, AirBeigeG4Bench) are not built.")
+    set(AIRBEIGE_HAVE_DEV_KEY OFF)
+endif()
 
 # BearSSL, vendored as a git subtree. Only the parts AirPlay needs: RSA, the
 # big-integer code under it, SHA-1 for OAEP, and AES.
@@ -64,6 +70,7 @@ endif()
 add_library(airbeige_core STATIC
     src/core/base64.c
     src/core/airplay_crypto.c
+    src/core/airport_key.c
     src/core/rtsp.c
     src/core/sdp.c
     src/core/clock.c
@@ -75,7 +82,6 @@ add_library(airbeige_core STATIC
     src/core/ring.c
     src/core/resend.c
     src/core/alac_decoder.cpp
-    "${AIRBEIGE_KEY_C}"
 )
 target_include_directories(airbeige_core PUBLIC src/core)
 target_link_libraries(airbeige_core PUBLIC bearssl alac_codec m) # m: pow() in volume.c, on the host and the G4

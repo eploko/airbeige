@@ -55,6 +55,15 @@ add_custom_command(TARGET AirBeige_APPL POST_BUILD
 target_compile_definitions(AirBeige PRIVATE
     AIRBEIGE_RUN_SECONDS=${AIRBEIGE_RUN_SECONDS}
     "AIRBEIGE_LOG_FILE=\"${AIRBEIGE_LOG_FILE}\"")
+# Development builds for LaunchAPPL may carry the developer's key; releases never do.
+option(AIRBEIGE_EMBED_DEV_KEY "Build the AIRBEIGE_KEY_PEM key into AirBeige, for testing on the G4 only" OFF)
+if(AIRBEIGE_EMBED_DEV_KEY)
+    if(NOT AIRBEIGE_HAVE_DEV_KEY)
+        message(FATAL_ERROR "AIRBEIGE_EMBED_DEV_KEY needs AIRBEIGE_KEY_PEM")
+    endif()
+    target_compile_definitions(AirBeige PRIVATE AIRBEIGE_DEV_KEY=1)
+    target_link_libraries(AirBeige airbeige_dev_key)
+endif()
 target_compile_options(AirBeige PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(AirBeige airbeige_core mdns
     -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib

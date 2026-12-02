@@ -1,6 +1,6 @@
 # G4 builds of the host tests: the same sources, run on big-endian PowerPC
 # under Mac OS 9 through LaunchAPPL. Results come back in the "out" file.
-set(HOST_TESTS test_base64 test_crypto test_rtsp test_sdp test_clock test_timeline test_volume test_session test_queue test_alac test_ring test_resend)
+set(HOST_TESTS test_base64 test_crypto test_rtsp test_sdp test_clock test_timeline test_volume test_session test_queue test_alac test_ring test_resend test_airport_key)
 set(G4_TEST_SOURCES run_all.c)
 foreach(test ${HOST_TESTS})
     set(source "${CMAKE_SOURCE_DIR}/tests/${test}.c")
@@ -8,13 +8,16 @@ foreach(test ${HOST_TESTS})
     set_source_files_properties("${source}" PROPERTIES COMPILE_DEFINITIONS "main=${test}_main")
 endforeach()
 
-add_application(AirBeigeG4Tests ${G4_TEST_SOURCES} "${CMAKE_SOURCE_DIR}/tests/alac_encode.cpp")
-target_include_directories(AirBeigeG4Tests PRIVATE "${CMAKE_SOURCE_DIR}/tests")
-target_link_libraries(AirBeigeG4Tests airbeige_core alac_encoder)
+# These two sign and decrypt, so they need the key (AIRBEIGE_KEY_PEM).
+if(AIRBEIGE_HAVE_DEV_KEY)
+    add_application(AirBeigeG4Tests ${G4_TEST_SOURCES} "${CMAKE_SOURCE_DIR}/tests/alac_encode.cpp")
+    target_include_directories(AirBeigeG4Tests PRIVATE "${CMAKE_SOURCE_DIR}/tests")
+    target_link_libraries(AirBeigeG4Tests airbeige_core alac_encoder airbeige_dev_key)
 
-# Timings and the Open Transport hardware address, on the real G4.
-add_application(AirBeigeG4Bench bench.c)
-target_link_libraries(AirBeigeG4Bench airbeige_core -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib)
+    # Timings and the Open Transport hardware address, on the real G4.
+    add_application(AirBeigeG4Bench bench.c)
+    target_link_libraries(AirBeigeG4Bench airbeige_core airbeige_dev_key -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib)
+endif()
 
 # The UDP side of a session against a fake sender on the G4's own address.
 add_application(AirBeigeG4Loopback CONSOLE

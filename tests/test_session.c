@@ -1,6 +1,7 @@
 #include "session.h"
 #include "base64.h"
 #include "check.h"
+#include "test_key.h"
 #include "rsa_check.h"
 #include "vectors_macos27.h"
 
@@ -46,7 +47,7 @@ static void answers_the_macos_challenge(void)
 	size_t len;
 	uint8_t sig[AB_RSA_BYTES], data[AB_RSA_BYTES], challenge[16];
 
-	ab_session_init(&s, kIp, kId, &kPorts);
+	ab_session_init(&s, ab_test_airport_key(), kIp, kId, &kPorts);
 	CHECK(Handle(&s, kOptions, reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
 	CHECK(strstr(reply, "\r\nCSeq: 3\r\n") != NULL);
@@ -71,7 +72,7 @@ static void answers_a_plain_options_without_a_signature(void)
 {
 	ab_session s;
 	char reply[1024];
-	ab_session_init(&s, kIp, kId, &kPorts);
+	ab_session_init(&s, ab_test_airport_key(), kIp, kId, &kPorts);
 	CHECK(Handle(&s, "OPTIONS * RTSP/1.0\r\nCSeq: 0\r\nUser-Agent: AirPlay/1005.13.5\r\n\r\n", reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 200 OK\r\n", 17) == 0);
 	CHECK(strstr(reply, "Apple-Response") == NULL);
@@ -92,7 +93,7 @@ static void accepts_the_macos_announce(void)
 	char request[2048], reply[512];
 	uint8_t iv[16];
 
-	ab_session_init(&s, kIp, kId, &kPorts);
+	ab_session_init(&s, ab_test_airport_key(), kIp, kId, &kPorts);
 	BuildAnnounce(request, sizeof(request), kMacAnnounceSdp);
 	CHECK(Handle(&s, request, reply, sizeof(reply)) > 0);
 	memset(request, 0, sizeof(request));
@@ -121,7 +122,7 @@ static void refuses_an_announce_whose_key_does_not_decrypt(void)
 	memcpy(sdp, kMacAnnounceSdp, sizeof(sdp));
 	key = strstr(sdp, "a=rsaaeskey:") + 12;
 	key[5] = key[5] == 'A' ? 'B' : 'A';
-	ab_session_init(&s, kIp, kId, &kPorts);
+	ab_session_init(&s, ab_test_airport_key(), kIp, kId, &kPorts);
 	BuildAnnounce(request, sizeof(request), sdp);
 	CHECK(Handle(&s, request, reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 456 ", 13) == 0);
@@ -133,7 +134,7 @@ static void tears_down(void)
 {
 	ab_session s;
 	char reply[512];
-	ab_session_init(&s, kIp, kId, &kPorts);
+	ab_session_init(&s, ab_test_airport_key(), kIp, kId, &kPorts);
 	s.stream.announced = 1;
 	s.setup = 1;
 	s.recording = 1;
@@ -147,7 +148,7 @@ static void tears_down(void)
 static void Announced(ab_session *s)
 {
 	char request[2048], reply[512];
-	ab_session_init(s, kIp, kId, &kPorts);
+	ab_session_init(s, ab_test_airport_key(), kIp, kId, &kPorts);
 	BuildAnnounce(request, sizeof(request), kMacAnnounceSdp);
 	Handle(s, request, reply, sizeof(reply));
 }
@@ -178,7 +179,7 @@ static void refuses_setup_out_of_order_or_without_ports(void)
 {
 	ab_session s;
 	char reply[512];
-	ab_session_init(&s, kIp, kId, &kPorts);
+	ab_session_init(&s, ab_test_airport_key(), kIp, kId, &kPorts);
 	CHECK(Handle(&s, "SETUP * RTSP/1.0\r\nTransport: RTP/AVP/UDP;control_port=1;timing_port=2\r\nCSeq: 5\r\n\r\n",
 		reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 451 ", 13) == 0);
@@ -241,7 +242,7 @@ static void answers_unhandled_methods_with_501(void)
 {
 	ab_session s;
 	char reply[512];
-	ab_session_init(&s, kIp, kId, &kPorts);
+	ab_session_init(&s, ab_test_airport_key(), kIp, kId, &kPorts);
 	CHECK(Handle(&s, "PAUSE * RTSP/1.0\r\nCSeq: 5\r\n\r\n", reply, sizeof(reply)) > 0);
 	CHECK(strncmp(reply, "RTSP/1.0 501 Not Implemented\r\n", 30) == 0);
 	CHECK(strstr(reply, "\r\nCSeq: 5\r\n") != NULL);

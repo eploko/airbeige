@@ -29,6 +29,7 @@ typedef struct {
 
 static EndpointRef gListener = kOTInvalidEndpointRef;
 static Connection gConnections[MAX_CONNECTIONS];
+static const ab_airport_key *gAirport;
 static uint8_t gIpv4[4], gDeviceId[6];
 static ab_ports gPorts;
 static int gNextNumber = 1;
@@ -261,7 +262,7 @@ static void Accept(void)
 	c->peer[1] = (uint8_t)(peer.fHost >> 16);
 	c->peer[2] = (uint8_t)(peer.fHost >> 8);
 	c->peer[3] = (uint8_t)peer.fHost;
-	ab_session_init(&c->session, gIpv4, gDeviceId, &gPorts);
+	ab_session_init(&c->session, gAirport, gIpv4, gDeviceId, &gPorts);
 	ab_log("RTSP %d: connection from %d.%d.%d.%d", c->number,
 		(int)(peer.fHost >> 24) & 255, (int)(peer.fHost >> 16) & 255, (int)(peer.fHost >> 8) & 255, (int)peer.fHost & 255);
 }
@@ -301,14 +302,15 @@ static void Poll(Connection *c)
 	}
 }
 
-int ab_rtsp_server_start(uint16_t port, const uint8_t ipv4[4], const uint8_t device_id[6],
-	const ab_ports *udp_ports)
+int ab_rtsp_server_start(uint16_t port, const ab_airport_key *airport, const uint8_t ipv4[4],
+	const uint8_t device_id[6], const ab_ports *udp_ports)
 {
 	InetAddress addr;
 	TBind req;
 	OSStatus err;
 	int i;
 
+	gAirport = airport;
 	memcpy(gIpv4, ipv4, 4);
 	memcpy(gDeviceId, device_id, 6);
 	gPorts = *udp_ports;

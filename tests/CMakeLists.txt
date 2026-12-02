@@ -6,16 +6,21 @@ function(airbeige_test name)
 endfunction()
 
 airbeige_test(test_base64)
-airbeige_test(test_crypto)
 airbeige_test(test_rtsp)
-airbeige_test(test_sdp)
 airbeige_test(test_clock)
 airbeige_test(test_timeline)
 airbeige_test(test_volume)
-airbeige_test(test_session)
 airbeige_test(test_queue)
 airbeige_test(test_ring)
 airbeige_test(test_resend)
+
+# The tests that sign or decrypt with the AirPort Express key (see AIRBEIGE_KEY_PEM).
+if(AIRBEIGE_HAVE_DEV_KEY)
+    foreach(test test_crypto test_sdp test_session test_airport_key)
+        airbeige_test(${test})
+        target_link_libraries(${test} airbeige_dev_key)
+    endforeach()
+endif()
 
 # ALAC round trips need Apple's encoder.
 add_executable(test_alac test_alac.c alac_encode.cpp)

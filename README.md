@@ -41,7 +41,9 @@ Classic AirPlay senders only play to receivers that sign their challenge with th
 python3 tools/extract_shairport_key.py <shairport-sync source dir> airport_express.pem
 ```
 
-Every build needs it, passed as `AIRBEIGE_KEY_PEM`. The build turns it into C in the build directory. Keep both the PEM and the generated file out of git: `build/` is ignored, so build there. A built AirBeige application contains the key.
+AirBeige contains no key: it is given the key at run time and checks it is the AirPort Express one. Building it does not need the key. The tests that sign and decrypt do, passed as `AIRBEIGE_KEY_PEM`; without it they are not built, and CMake says which. `-DAIRBEIGE_EMBED_DEV_KEY=ON` also builds the key into a development AirBeige for testing on the old Mac through LaunchAPPL; never give such a build to anyone. The key ends up as C in the build directory, so keep builds in `build/`, which git ignores.
+
+AirBeige cannot yet be given the key while it runs, so for now only a development build accepts AirPlay.
 
 ## Building and testing
 

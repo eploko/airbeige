@@ -11,6 +11,7 @@
 #include "airplay_crypto.h"
 #include "base64.h"
 #include "../vectors_macos27.h"
+#include "../test_key.h"
 
 #define RSA_RUNS 10
 #define AES_RUNS 1000
@@ -59,13 +60,13 @@ static void TimeCrypto(FILE *out)
 
 	start = NowMs();
 	for (i = 0; i < RSA_RUNS; i++)
-		ok &= ab_apple_response(kMacChallenge, strlen(kMacChallenge), ip, id, response, sizeof(response)) == 342;
+		ok &= ab_apple_response(ab_test_airport_key(), kMacChallenge, strlen(kMacChallenge), ip, id, response, sizeof(response)) == 342;
 	total = NowMs() - start;
 	fprintf(out, "Apple-Response (RSA-2048 sign): %.1f ms each, %s\n", total / RSA_RUNS, ok ? "ok" : "FAILED");
 
 	start = NowMs();
 	for (i = 0; i < RSA_RUNS; i++)
-		ok &= ab_decrypt_session_key(kMacRsaAesKey, strlen(kMacRsaAesKey), key);
+		ok &= ab_decrypt_session_key(ab_test_airport_key(), kMacRsaAesKey, strlen(kMacRsaAesKey), key);
 	total = NowMs() - start;
 	fprintf(out, "Session key (RSA-2048 OAEP decrypt): %.1f ms each, %s\n", total / RSA_RUNS, ok ? "ok" : "FAILED");
 
