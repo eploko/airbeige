@@ -5,11 +5,14 @@
 
 /* The output chain's shape, and when a buffer queued now will be heard: after
    the buffers still queued ahead of it, plus what the Sound Manager and the
-   hardware add (measured by tests/g4/latency.c). */
+   hardware add. That last part was measured on the Mirrored Drive Doors G4 by
+   tests/g4/latency.c with line out cabled to line in (2026-12-02: 18 clicks,
+   13261..13270 us); it is an upper bound, as input delays can only add to it.
+   The Sound Manager cannot report it there: siOutputLatency returns -32767. */
 #define AB_PLAYBACK_BUFFER_FRAMES 1024
 #define AB_PLAYBACK_BUFFER_COUNT 3
 #define AB_PLAYBACK_BUFFER_US ((int64_t)AB_PLAYBACK_BUFFER_FRAMES * 1000000 / 44100)
-#define AB_PLAYBACK_OUTPUT_LATENCY_US 0
+#define AB_PLAYBACK_OUTPUT_LATENCY_US 13265
 #define AB_PLAYBACK_HEARD_AFTER_US \
 	((AB_PLAYBACK_BUFFER_COUNT - 1) * AB_PLAYBACK_BUFFER_US + AB_PLAYBACK_OUTPUT_LATENCY_US)
 
