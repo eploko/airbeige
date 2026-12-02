@@ -37,6 +37,13 @@ static int gNextNumber = 1;
 static long gSavedVolume;
 static int gVolumeSaved;
 
+/* The last AirPlay volume any sender set, re-applied when a session starts:
+   senders assume the receiver keeps it, and iOS ends the session on pause and
+   starts a new one on resume without sending it again. shairport-sync does
+   the same (player.c:3399-3401, 3823-3827). */
+static int32_t gAirplayVolumeCdb;
+static int gHaveAirplayVolume;
+
 static const char *MethodName(ab_rtsp_method m)
 {
 	switch (m) {
@@ -68,6 +75,8 @@ static void StopStreaming(Connection *c)
 	c->streaming = 0;
 }
 
+static void SetVolume(Connection *c, int32_t cdb);
+
 static void StartStreaming(Connection *c)
 {
 	ab_session *s = &c->session;
@@ -77,6 +86,10 @@ static void StartStreaming(Connection *c)
 	ab_rtp_start(c->peer, s->sender_control_port, s->sender_timing_port, &s->stream);
 	ab_playback_start();
 	c->streaming = 1;
+	if (gHaveAirplayVolume) {
+		ab_log("Volume: applying the last AirPlay volume");
+		SetVolume(c, gAirplayVolumeCdb);
+	}
 }
 
 static void SetVolume(Connection *c, int32_t cdb)
@@ -90,6 +103,8 @@ static void SetVolume(Connection *c, int32_t cdb)
 	}
 	err = SetDefaultOutputVolume(((long)level << 16) | level);
 	c->changed_volume = 1;
+	gAirplayVolumeCdb = cdb;
+	gHaveAirplayVolume = 1;
 	ab_log("Volume: %s%ld.%02ld dB -> system volume %u/256%s", cdb < 0 ? "-" : "",
 		abs_cdb / 100, abs_cdb % 100, level, err ? " (failed)" : "");
 }
