@@ -1,0 +1,110 @@
+# AirBeige
+
+AirPlay for beige boxes: a classic AirPlay receiver that runs on Mac OS 9.
+
+AirBeige turns a PowerPC Mac running Mac OS 9 into an AirPlay speaker. It advertises itself over Bonjour, so it appears in a modern Mac's **Sound › Output** and in an iPhone's AirPlay picker under the old Mac's File Sharing name. Nothing needs installing on the sending side.
+
+## What it does
+
+- Speaks classic AirPlay ("AirPlay 1", the protocol of the 2004 AirPort Express): it answers the sender's RSA challenge, decrypts the AES-encrypted Apple Lossless stream, decodes it and plays it through the Sound Manager at the moment the sender asks for.
+- Keeps time with the sender, correcting clock drift one frame at a time, and counts the sound hardware's own output delay (measured on the G4), so the sound stays in step with video on the sender.
+- Follows the sender's volume control by setting the old Mac's system volume (AirPlay's 0 dB is full volume). When a session ends, it puts the old Mac's own volume back.
+- Asks the sender to resend lost packets.
+
+Like every classic AirPlay receiver it plays about 2 seconds behind. Senders delay video to match, but sounds that should be instant, such as alerts, arrive late.
+
+## Status
+
+Working on one machine: a Power Mac G4 (Mirrored Drive Doors) running Mac OS 9.2.2 on wired Ethernet, playing from macOS 27.2.1 and from an iPhone. Other Macs and other versions of Mac OS have not been tried.
+
+The design, the decisions behind it and the measurements are in [docs/design.md](docs/design.md).
+
+## Requirements
+
+**On the old Mac:**
+
+- A PowerPC Mac with Mac OS 9 (tested on 9.2.2)
+- Open Transport with a TCP/IP connection on the same network as the sender
+- 4 MB of memory for AirBeige
+
+**To build:**
+
+- CMake 3.10 or later, Python 3, and a C99 and C++ compiler for the host tests
+- [Retro68](https://github.com/autc04/Retro68), built for PowerPC with Universal Interfaces 3.4 (from MPW 3.5 Golden Master), for the Mac OS 9 build
+- The AirPort Express private key, as a PEM file (see below)
+
+## The AirPort Express key
+
+Classic AirPlay senders only play to receivers that sign their challenge with the AirPort Express's RSA key. The key is not in this repository. To make a PEM file from a [shairport-sync](https://github.com/mikebrady/shairport-sync) source checkout:
+
+```
+python3 tools/extract_shairport_key.py <shairport-sync source dir> airport_express.pem
+```
+
+Every build needs it, passed as `AIRBEIGE_KEY_PEM`. The build turns it into C in the build directory. Keep both the PEM and the generated file out of git: `build/` is ignored, so build there. A built AirBeige application contains the key.
+
+## Building and testing
+
+**Host tests** (the portable core: RTSP, SDP, crypto, clock, timeline, volume, ALAC and the rest):
+
+```
+cmake -S . -B build/host -DAIRBEIGE_KEY_PEM=/path/to/airport_express.pem
+cmake --build build/host
+ctest --test-dir build/host
+```
+
+**Mac OS 9 build:**
+
+```
+cmake -S . -B build/os9 -DAIRBEIGE_KEY_PEM=/path/to/airport_express.pem -DCMAKE_TOOLCHAIN_FILE=<Retro68 build>/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake
+cmake --build build/os9
+```
+
+The application is `build/os9/src/os9/AirBeige.bin` (MacBinary; StuffIt Expander turns it back into the application), with `AirBeige.dsk`, a disk image, beside it. Builds are optimised by default: unoptimised, the RSA signature takes about 470 ms on the G4.
+
+Two cache variables help testing: `AIRBEIGE_LOG_FILE` names the log file (default `AirBeige Log`, next to the application), and `AIRBEIGE_RUN_SECONDS` quits after that many seconds (default 0: run until Cmd-Q).
+
+**Tests on the old Mac** run through Retro68's LaunchAPPL, with LaunchAPPLServer running on the old Mac and accepting TCP connections. Results come back in the log. For example:
+
+```
+LaunchAPPL -e tcp --tcp-address <old Mac's address> build/os9/tests/g4/AirBeigeG4Tests.bin
+```
+
+| Program | What it checks |
+|---|---|
+| `AirBeigeG4Tests` | The host tests, run on big-endian PowerPC |
+| `AirBeigeG4Bench` | Timings of RSA, AES and ALAC, and the Ethernet hardware address |
+| `AirBeigeG4Loopback` | The UDP side of a session against a fake sender on the old Mac's own address |
+| `AirBeigeG4Playback` | The same, played through the Sound Manager (muted) at the deadlines |
+| `AirBeigeG4Loss` | Recovery when one packet in 50 is lost |
+| `AirBeigeG4Stall` | Playback while the event loop is stalled for 10 seconds |
+| `AirBeigeG4Soak` | Two hours of muted playback |
+| `AirBeigeG4Latency` | The sound hardware's output delay, with line out cabled to line in; makes short clicks |
+
+`tools/rtsp_probe.py` replays a recorded macOS session's requests against a running AirBeige and prints the replies. With `--volume` it changes the old Mac's system volume.
+
+## Running
+
+Copy `AirBeige.bin` to the old Mac, expand it, and open AirBeige. It shows a log window and writes the same log to **AirBeige Log** next to itself. On the sender, choose the old Mac's name as the output. Quit with Cmd-Q.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/core` | Portable C: the protocol, crypto wrappers, clock and timeline, drift, volume, the packet ring |
+| `src/os9` | The Mac OS 9 application: Open Transport, Bonjour, the Sound Manager |
+| `tests` | Host tests, with test vectors captured from macOS 27 |
+| `tests/g4` | Tests and measurements that run on the old Mac |
+| `tools` | Key extraction and generation, and the RTSP probe |
+| `third_party` | Vendored code, as git subtrees |
+| `docs/design.md` | The design, decisions, plan and results |
+
+## Third-party code
+
+| Code | Use | Licence |
+|---|---|---|
+| [BearSSL](https://bearssl.org/) | RSA, SHA-1 and AES | MIT (`third_party/bearssl/LICENSE.txt`) |
+| [Apple Lossless Audio Codec](https://github.com/macosforge/alac) | Decoding the stream; the encoder is used only by tests | Apache 2.0 (`third_party/alac/LICENSE`) |
+| [mDNSResponder](https://opensource.apple.com/) 170, with its Mac OS 9 layer | Bonjour | Mostly Apache 2.0 (`third_party/mdnsresponder/LICENSE`) |
+
+shairport-sync 5.6.3 was the reference for the protocol's details; none of its code is included.
