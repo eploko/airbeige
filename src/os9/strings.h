@@ -14,7 +14,7 @@ enum {
 	kStrVolume, kStrDetails, kStrAddress, kStrPackets, kStrPacketsLate, kStrPacketsLost,
 	kStrTiming, kStrTimingWithin, kStrPlayingFor, kStrMinutes, kStrDecoding, kStrDecodingTime,
 	kStrSender, kStrAirPlayVersion,
-	kStrVersion, kStrWrittenBy, kStrDirectedBy, kStrLicence, kStrProjectUrl
+	kStrVersion, kStrWrittenBy, kStrDirectedBy, kStrLicence
 };
 
 /* The string at index, with each ^0 and ^1 replaced by arg0 and arg1 (which

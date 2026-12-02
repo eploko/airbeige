@@ -13,10 +13,4 @@ void ab_about_run(void);
 DialogRef ab_about_create(void);
 DialogRef ab_acknowledgements_create(void);
 
-/* One turn of the About box's ModalDialog: the item the user chose
-   (1 OK, 2 Acknowledgements…, 4 the link). Run calls it in a loop; tests
-   post events and call it once. */
-enum { AB_ABOUT_OK = 1, AB_ABOUT_ACKNOWLEDGEMENTS = 2, AB_ABOUT_LINK = 4 };
-DialogItemIndex ab_about_next_item(DialogRef about);
-
 #endif

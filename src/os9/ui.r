@@ -98,27 +98,24 @@ resource 'STR#' (128, "Wording") {
 		"^0 µs a packet";
 		"Sender";
 		"AirPlay ^0";
-		/* 37-41: About box */
+		/* 37-40: About box */
 		"Version ^0";
 		"Written by Claude Code";
 		"Directed by Andrey Subbotin";
-		"Free software under the MIT licence";
-		"http://subbotin.me/projects/airbeige"
+		"Free software under the MIT licence"
 	}
 };
 
-/* About AirBeige: the icon and wording are drawn into item 3; item 4 lies
-   over the link, sized to it at run time, so a click on it opens the page. */
+/* About AirBeige: the icon and wording are drawn into item 3. */
 resource 'DLOG' (129, "About") {
-	{ 0, 0, 238, 336 }, dBoxProc, invisible, noGoAway, 0, 129, "", centerMainScreen
+	{ 0, 0, 212, 336 }, dBoxProc, invisible, noGoAway, 0, 129, "", centerMainScreen
 };
 
 resource 'DITL' (129, "About") {
 	{
-		{ 204, 250, 224, 320 }, Button { enabled, "OK" };
-		{ 204, 70, 224, 236 }, Button { enabled, "Acknowledgements…" };
-		{ 12, 12, 186, 324 }, UserItem { disabled };
-		{ 122, 64, 138, 324 }, UserItem { enabled }
+		{ 178, 250, 198, 320 }, Button { enabled, "OK" };
+		{ 178, 70, 198, 236 }, Button { enabled, "Acknowledgements…" };
+		{ 12, 12, 160, 324 }, UserItem { disabled }
 	}
 };
 

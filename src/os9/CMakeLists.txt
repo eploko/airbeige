@@ -67,4 +67,4 @@ target_compile_options(AirBeige PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(AirBeige airbeige_core mdns
     -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib
     -lOpenTptUtilsAppPPC -lOpenTransportUtilLib -lUnicodeConverter -lTextCommon -lSoundLib
-    -lAppearanceLib -lDragLib -lNavigationLib -lIconServicesLib -lInternetConfigLib)
+    -lAppearanceLib -lDragLib -lNavigationLib -lIconServicesLib)
