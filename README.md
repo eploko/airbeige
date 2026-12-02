@@ -80,12 +80,15 @@ LaunchAPPL -e tcp --tcp-address <old Mac's address> build/os9/tests/g4/AirBeigeG
 | `AirBeigeG4Stall` | Playback while the event loop is stalled for 10 seconds |
 | `AirBeigeG4Soak` | Two hours of muted playback |
 | `AirBeigeG4Latency` | The sound hardware's output delay, with line out cabled to line in; makes short clicks |
+| `AirBeigeG4Prefs` | The preferences file: key, settings and the log's alias across relaunches, renames and damage |
+| `AirBeigeG4Log` | The log writer: the user's log appended with Mac line ends, test logs emptied |
+| `AirBeigeG4Windows` | Draws every window state and dialog on the old Mac's screen and returns the pixels |
 
-`tools/rtsp_probe.py` replays a recorded macOS session's requests against a running AirBeige and prints the replies. With `--volume` it changes the old Mac's system volume.
+`tools/rtsp_probe.py` replays a recorded macOS session's requests against a running AirBeige and prints the replies. With `--volume` it changes the old Mac's system volume. `tools/snapshots_to_png.py` turns what `AirBeigeG4Windows` returns into PNG files.
 
 ## Running
 
-Copy `AirBeige.bin` to the old Mac, expand it, and open AirBeige. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the old Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Cmd-Q.
+Copy `AirBeige.bin` to the old Mac, expand it, and open AirBeige. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the old Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Cmd-Q. **Edit › Preferences…** turns on a log file and chooses where it goes.
 
 ## Repository layout
 

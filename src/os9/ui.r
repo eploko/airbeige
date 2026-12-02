@@ -141,3 +141,23 @@ resource 'DITL' (130, "Acknowledgements") {
 		{ 12, 12, 304, 450 }, Control { enabled, 130 }
 	}
 };
+
+/* Preferences: the checkbox and Choose… take their titles from 'STR#' 128 at
+   run time; item 4 draws the log file's location. */
+resource 'dlgx' (131) {
+	versionZero { kDialogFlagsUseThemeBackground + kDialogFlagsUseControlHierarchy + kDialogFlagsUseThemeControls }
+};
+
+resource 'DLOG' (131, "Preferences") {
+	{ 0, 0, 150, 372 }, movableDBoxProc, invisible, noGoAway, 0, 131, "", centerMainScreen
+};
+
+resource 'DITL' (131, "Preferences") {
+	{
+		{ 116, 288, 136, 358 }, Button { enabled, "OK" };
+		{ 116, 204, 136, 274 }, Button { enabled, "Cancel" };
+		{ 14, 14, 32, 340 }, CheckBox { enabled, "" };
+		{ 40, 32, 60, 358 }, UserItem { disabled };
+		{ 70, 32, 90, 132 }, Button { enabled, "" }
+	}
+};

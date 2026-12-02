@@ -11,6 +11,7 @@
 #include <Menus.h>
 #include <Resources.h>
 #include "about.h"
+#include "prefs_window.h"
 #include "snapshot.h"
 #include "strings.h"
 #include "window.h"
@@ -152,6 +153,29 @@ int main(void)
 			DrawDialog(licences);
 			Show("acknowledgements", GetDialogWindow(licences));
 			DisposeDialog(licences);
+		}
+	}
+
+	{
+		FSSpec file;
+		char path[256];
+		DialogRef prefs;
+		FSMakeFSSpec(0, 0, (ConstStr255Param)"\pout", &file);
+		ab_full_path(&file, 0, path, sizeof(path));
+		fprintf(gOut, "path %s\n", path);
+		Check(strlen(path) > 4 && strcmp(path + strlen(path) - 4, ":out") == 0 && strchr(path, ':') != strrchr(path, ':'),
+			"a full path runs from the volume to the file");
+		TextFont(systemFont);
+		ab_full_path(&file, 60, path, sizeof(path));
+		fprintf(gOut, "short path %s\n", path);
+		Check(strchr(path, (char)0xC9) != NULL && TextWidth(path, 0, (short)strlen(path)) <= 60,
+			"a long path is shortened in the middle to fit");
+		prefs = ab_prefs_window_create(1, &file);
+		Check(prefs != NULL, "the Preferences dialog opens");
+		if (prefs) {
+			DrawDialog(prefs);
+			Show("preferences", GetDialogWindow(prefs));
+			DisposeDialog(prefs);
 		}
 	}
 

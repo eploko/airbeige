@@ -114,6 +114,9 @@ add_application(AirBeigeG4Windows
     snapshot.c
     "${CMAKE_SOURCE_DIR}/src/os9/window.c"
     "${CMAKE_SOURCE_DIR}/src/os9/about.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/prefs_window.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/prefs.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
     "${CMAKE_SOURCE_DIR}/src/os9/strings.c"
     "${CMAKE_SOURCE_DIR}/src/os9/size.r"
     "${CMAKE_SOURCE_DIR}/src/os9/finder.r"

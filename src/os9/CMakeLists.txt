@@ -34,6 +34,7 @@ add_application(AirBeige CREATOR ABge
     main.c
     window.c
     about.c
+    prefs_window.c
     strings.c
     log.c
     netinfo.c

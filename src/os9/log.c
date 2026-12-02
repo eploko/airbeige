@@ -11,10 +11,17 @@ static char gEol;
 static unsigned long gStartTicks;
 
 /* Opens spec for writing, creating it if missing; emptied or appended to. */
+/* The clock starts with the first log of the run and keeps going when the
+   log is reopened (logging turned on or off in Preferences). */
+static void StartClock(void)
+{
+	if (!gStartTicks) gStartTicks = TickCount();
+}
+
 static void Open(const FSSpec *spec, int empty, char eol)
 {
 	OSErr err;
-	gStartTicks = TickCount();
+	StartClock();
 	gRef = 0;
 	gEol = eol;
 	err = FSpCreate(spec, 'ttxt', 'TEXT', smSystemScript);
@@ -33,7 +40,7 @@ void ab_log_open(const char *file_name)
 	Str255 name;
 	OSErr err;
 	if (!file_name) {
-		gStartTicks = TickCount();
+		StartClock();
 		gRef = 0;
 		return;
 	}
@@ -41,7 +48,7 @@ void ab_log_open(const char *file_name)
 	memcpy(name + 1, file_name, name[0]);
 	err = FSMakeFSSpec(0, 0, name, &spec);
 	if (err && err != fnfErr) {
-		gStartTicks = TickCount();
+		StartClock();
 		gRef = 0;
 		return;
 	}

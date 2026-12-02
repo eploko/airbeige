@@ -87,6 +87,20 @@ AirBeige also remembers the last AirPlay volume any sender set while it runs, an
 
 Everything is allocated at start-up, at task time: the playback ring (4 seconds of stereo 16-bit PCM, about 700 KB), the ALAC decoder's state, the RTSP buffers and the Sound Manager buffers. The application's partition is sized accordingly.
 
+## Interface
+
+AirBeige is an ordinary Mac OS 9 application in the Platinum look: one window, menus, an About box and Preferences. Its design was settled with the owner on 2026-12-02.
+
+- **The key.** AirBeige contains no key. The first time it opens, its window asks for the AirPort Express key: a file dropped on its drop well, or picked with Choose File…. A file is refused, with the reason, unless it holds an RSA key whose modulus has the AirPort Express key's SHA-1 fingerprint and whose private parts survive a sign-and-verify round trip. The key is kept in DER form in **AirBeige Preferences** (System Folder › Preferences, resources `AKey`, `ABpf` and `alis`); throwing that file away makes AirBeige ask again. Tests and development builds may compile the developer's key in (`AIRBEIGE_EMBED_DEV_KEY`); releases never do.
+- **The status window.** The name senders see, a status line (starting, ready, connected, playing, no network), the AirPlay volume with a meter, and a Details triangle whose state is remembered: this Mac's address, packets and how many came late or were lost, timing (the worst smoothed error of the last 10 seconds), how long the session has played, decoding time and the sender's AirPlay version. A sender counts as playing only while audio arrived in the last second, as macOS pauses with a `FLUSH` inside the session. The close box hides the window; Window › AirBeige Status (⌘1) brings it back.
+- **Menus.** About AirBeige…; File: Open Key File… (while the key is missing), Close Window, Quit; Edit, with Preferences… at its foot; Window.
+- **About and Acknowledgements.** Version 1.0 from `vers` 1. The licences of BearSSL, ALAC and mDNSResponder are gathered from `third_party` at build time into a `TEXT` resource shown in Appearance's scrolling text box.
+- **Preferences.** Logging is off until turned on; Choose… picks the log's folder and name, kept as an alias. The log is appended to, as a SimpleText file with Mac line ends. Test builds always log to `out` (`AIRBEIGE_LOG_FILE`).
+- **The icon and Finder resources.** The owner's 32×32 and 16×16 artwork becomes the icon family at build time, at every colour depth, checked against the G4's own palettes; the creator code is `ABge`, and a build step sets the "has bundle" flag Retro68 leaves clear.
+- **Wording** lives in `src/os9/ui.r`, written in UTF-8 and converted to Mac Roman at build time; a character Mac Roman lacks stops the build.
+
+Verification: `AirBeigeG4Windows` draws every window state and both dialogs on the G4's screen and returns the pixels, which were checked by eye; `AirBeigeG4Prefs` (26 checks) and `AirBeigeG4Log` cover the preferences file and the log; `test_airport_key` covers the key loader, with mutation checks. Still to be tried by hand on the G4: dropping a real key file, scrolling the licences, Details during real playback, and the icon in the Finder.
+
 ## Components
 
 | Component | Choice | Licence | Notes |
@@ -155,4 +169,4 @@ Throwaway experiments. Their code is not kept.
 
 ## Out of scope for now
 
-AirPlay 2, video and screen mirroring, metadata and cover art, remote control from the G4 (DACP), several senders at once, and any user interface beyond a status window.
+AirPlay 2, video and screen mirroring, metadata and cover art, remote control from the G4 (DACP), several senders at once, and any interface beyond the window, About box and Preferences described above.

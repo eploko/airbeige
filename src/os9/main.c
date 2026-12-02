@@ -21,6 +21,7 @@
 #include "netinfo.h"
 #include "playback.h"
 #include "prefs.h"
+#include "prefs_window.h"
 #include "rtp.h"
 #include "rtsp_server.h"
 #include "strings.h"
@@ -400,7 +401,27 @@ static void AdjustMenus(void)
 	short i;
 	if (gHaveKey) DisableItem(file, kOpenKeyItem);
 	else EnableItem(file, kOpenKeyItem);
-	for (i = 1; i <= kPrefsItem; i++) DisableItem(edit, i);
+	for (i = 1; i < kPrefsItem; i++) DisableItem(edit, i);
+	EnableItem(edit, kPrefsItem);
+}
+
+/* After Preferences: start or stop the user's log at once. Builds that name
+   a log file (AIRBEIGE_LOG_FILE) keep writing it. */
+static void ApplyLog(void)
+{
+#ifndef AIRBEIGE_LOG_FILE
+	ab_settings settings;
+	FSSpec spec;
+	ab_prefs_settings(&settings);
+	ab_log("Preferences: logging %s", settings.log_enabled ? "on" : "off");
+	ab_log_close();
+	if (settings.log_enabled && ab_prefs_log_file(&spec)) {
+		ab_log_open_file(&spec);
+		ab_log("Logging started");
+	} else {
+		ab_log_open(NULL);
+	}
+#endif
 }
 
 
@@ -420,6 +441,9 @@ static void DoMenuCommand(long choice)
 		if (item == kOpenKeyItem) ab_window_choose_file();
 		else if (item == kCloseItem) HideStatusWindow();
 		else if (item == kQuitItem) gQuit = 1;
+		break;
+	case kEditMenu:
+		if (item == kPrefsItem && ab_prefs_window_run()) ApplyLog();
 		break;
 	case kWindowMenu:
 		if (item == kStatusItem) ShowStatusWindow();
