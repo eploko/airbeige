@@ -102,6 +102,10 @@ Copy `AirBeige.bin` to the old Mac, expand it, and open AirBeige. The first time
 | `third_party` | Vendored code, as git subtrees |
 | `docs/design.md` | The design, decisions, plan and results |
 
+## Licence
+
+AirBeige is free software under the MIT licence: see [LICENSE](LICENSE). It was written by Claude Code, directed by Andrey Subbotin. The code it bundles keeps its own licences, below; all of them are shown in the application's Acknowledgements window.
+
 ## Third-party code
 
 | Code | Use | Licence |

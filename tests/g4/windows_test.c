@@ -205,12 +205,12 @@ int main(void)
 			Show("about", GetDialogWindow(about));
 			DisposeDialog(about);
 		}
-		Check(text && GetHandleSize(text) > 9000 && memcmp(*text, "BearSSL", 7) == 0,
-			"the licences are built in, starting with BearSSL");
+		Check(text && GetHandleSize(text) > 9000 && memcmp(*text, "AirBeige", 8) == 0,
+			"the licences are built in, starting with AirBeige's own");
 		if (text) {
 			HLock(text);
-			Check(Find(*text, GetHandleSize(text), "Apple Lossless Audio Codec") && Find(*text, GetHandleSize(text), "mDNSResponder"),
-				"and include ALAC's and mDNSResponder's");
+			Check(Find(*text, GetHandleSize(text), "BearSSL") && Find(*text, GetHandleSize(text), "Apple Lossless Audio Codec")
+				&& Find(*text, GetHandleSize(text), "mDNSResponder"), "and include BearSSL's, ALAC's and mDNSResponder's");
 			HUnlock(text);
 		}
 		licences = ab_acknowledgements_create();

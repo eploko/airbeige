@@ -23,10 +23,11 @@ function(airbeige_ui_resources out_var)
     add_custom_command(
         OUTPUT "${ack_r}"
         COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" "${ack_r}"
+            "AirBeige=${CMAKE_SOURCE_DIR}/LICENSE"
             "BearSSL=${tp}/bearssl/LICENSE.txt"
             "Apple Lossless Audio Codec=${tp}/alac/LICENSE"
             "mDNSResponder=${tp}/mdnsresponder/LICENSE"
-        DEPENDS "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" "${CMAKE_SOURCE_DIR}/LICENSE"
             "${tp}/bearssl/LICENSE.txt" "${tp}/alac/LICENSE" "${tp}/mdnsresponder/LICENSE"
         COMMENT "Gathering the licences for Acknowledgements")
     set(${out_var} "${ui_r}" "${icons_r}" "${ack_r}" PARENT_SCOPE)
