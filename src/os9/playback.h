@@ -3,6 +3,16 @@
 
 #include <stdint.h>
 
+/* The output chain's shape, and when a buffer queued now will be heard: after
+   the buffers still queued ahead of it, plus what the Sound Manager and the
+   hardware add (measured by tests/g4/latency.c). */
+#define AB_PLAYBACK_BUFFER_FRAMES 1024
+#define AB_PLAYBACK_BUFFER_COUNT 3
+#define AB_PLAYBACK_BUFFER_US ((int64_t)AB_PLAYBACK_BUFFER_FRAMES * 1000000 / 44100)
+#define AB_PLAYBACK_OUTPUT_LATENCY_US 0
+#define AB_PLAYBACK_HEARD_AFTER_US \
+	((AB_PLAYBACK_BUFFER_COUNT - 1) * AB_PLAYBACK_BUFFER_US + AB_PLAYBACK_OUTPUT_LATENCY_US)
+
 /* Plays the receiver's ring through the Sound Manager: three buffers of 1024
    frames refilled from the callback at interrupt time, each starting at the
    RTP frame due when it will be heard, with single-frame drift corrections

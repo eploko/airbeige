@@ -9,12 +9,8 @@
 #include "queue.h" /* AB_COMPILER_BARRIER */
 #include "rtp.h"
 
-#define BUFFER_FRAMES 1024
-#define BUFFER_COUNT 3
-#define BUFFER_US ((int64_t)BUFFER_FRAMES * 1000000 / 44100)
-/* What the Sound Manager and hardware add after a buffer starts playing.
-   Not yet measured (plan step 6); every deadline shifts by it. */
-#define OUTPUT_LATENCY_US 0
+#define BUFFER_FRAMES AB_PLAYBACK_BUFFER_FRAMES
+#define BUFFER_COUNT AB_PLAYBACK_BUFFER_COUNT
 
 typedef struct {
 	ExtSoundHeader header;
@@ -63,8 +59,7 @@ static void Fill(Buffer *b)
 		gStats.waiting_buffers++;
 		return;
 	}
-	/* This buffer plays after the others still queued ahead of it. */
-	heard = NowUs() + (BUFFER_COUNT - 1) * BUFFER_US + OUTPUT_LATENCY_US;
+	heard = NowUs() + AB_PLAYBACK_HEARD_AFTER_US;
 	if (!gStarted) {
 		gNextRtp = ab_timeline_rtp_at_local(&s.timeline, &s.clock, heard);
 		ab_drift_init(&gDrift);

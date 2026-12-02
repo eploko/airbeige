@@ -77,3 +77,11 @@ add_application(AirBeigeG4Stall CONSOLE
 target_compile_definitions(AirBeigeG4Stall PRIVATE PLAYBACK_TEST STALL_TEST)
 target_include_directories(AirBeigeG4Stall PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
 target_link_libraries(AirBeigeG4Stall airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib -lSoundLib)
+
+# How late playback's formula is, with line out cabled to line in (plan step 6).
+add_application(AirBeigeG4Latency CONSOLE
+    latency.c
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/size.r")
+target_include_directories(AirBeigeG4Latency PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
+target_link_libraries(AirBeigeG4Latency -lSoundLib)
