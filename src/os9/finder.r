@@ -25,10 +25,9 @@ resource 'FREF' (128) {
 	""
 };
 
-/* A placeholder until the release number is decided. */
 resource 'vers' (1) {
-	0x00, 0x10, development, 0x01,
+	0x01, 0x00, release, 0x00,
 	0,
-	"0.1d1",
-	"0.1d1, AirPlay for beige boxes"
+	"1.0",
+	"1.0, AirPlay capability for beige boxes"
 };
