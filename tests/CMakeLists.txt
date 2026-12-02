@@ -22,3 +22,6 @@ add_executable(test_alac test_alac.c alac_encode.cpp)
 target_link_libraries(test_alac airbeige_core alac_encoder)
 target_compile_options(test_alac PRIVATE -Wall -Wextra -Werror $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
 add_test(NAME test_alac COMMAND test_alac)
+
+# The icon converter: palettes as the G4 reports them, exact pixels, bad input refused.
+add_test(NAME test_png_to_icons COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tests/test_png_to_icons.py")

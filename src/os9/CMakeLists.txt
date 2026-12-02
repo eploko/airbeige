@@ -26,7 +26,18 @@ target_compile_options(mdns PRIVATE -w -O0)
 set(AIRBEIGE_RUN_SECONDS 0 CACHE STRING "Quit after this many seconds (0: run until Cmd-Q)")
 set(AIRBEIGE_LOG_FILE "AirBeige Log" CACHE STRING "Log file name, next to the application")
 
-add_application(AirBeige CONSOLE
+# The icon family, generated from the PNGs in icons/ (tools/png_to_icons.py).
+set(AIRBEIGE_ICONS_R "${CMAKE_CURRENT_BINARY_DIR}/icons.r")
+add_custom_command(
+    OUTPUT "${AIRBEIGE_ICONS_R}"
+    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/png_to_icons.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/icons/airbeige-32.png" "${CMAKE_CURRENT_SOURCE_DIR}/icons/airbeige-16.png"
+        "${AIRBEIGE_ICONS_R}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/png_to_icons.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/icons/airbeige-32.png" "${CMAKE_CURRENT_SOURCE_DIR}/icons/airbeige-16.png"
+    COMMENT "Generating AirBeige's icon resources")
+
+add_application(AirBeige CONSOLE CREATOR ABge
     main.c
     log.c
     netinfo.c
@@ -34,7 +45,13 @@ add_application(AirBeige CONSOLE
     rtsp_server.c
     rtp.c
     playback.c
-    size.r)
+    size.r
+    finder.r
+    "${AIRBEIGE_ICONS_R}")
+# Retro68 writes the Finder flags as zero; the Finder reads the icon only when
+# "has bundle" is set. Only the MacBinary file (AirBeige.bin) gets the flag.
+add_custom_command(TARGET AirBeige_APPL POST_BUILD
+    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/set_bundle_bit.py" "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.bin")
 target_compile_definitions(AirBeige PRIVATE
     AIRBEIGE_RUN_SECONDS=${AIRBEIGE_RUN_SECONDS}
     "AIRBEIGE_LOG_FILE=\"${AIRBEIGE_LOG_FILE}\"")
