@@ -11,8 +11,13 @@
 
 enum { kOK = 1, kAcknowledgements = 2, kAboutArea = 3, kLink = 4, kLicenceArea = 2 };
 
+/* Baselines below the text area's top: name, tagline and version; the
+   credits; the link on its own; the copyright and licence. */
 #define LINE 18
-#define LINK_BASELINE (8 * LINE + 14)  /* below the area's top */
+#define PARAGRAPH 26
+#define CREDITS_BASELINE (16 + 2 * LINE + PARAGRAPH)
+#define LINK_BASELINE (CREDITS_BASELINE + LINE + PARAGRAPH)
+#define LEGAL_BASELINE (LINK_BASELINE + PARAGRAPH)
 
 static UserItemUPP gDrawUPP;
 
@@ -56,13 +61,13 @@ static pascal void DrawAbout(DialogRef dialog, DialogItemIndex item)
 	ab_string(kStrVersion, version, NULL, s, sizeof(s));
 	Text(s, x, (short)(area.top + 52));
 	ab_string(kStrWrittenBy, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + 16 + 3 * LINE + 8));
+	Text(s, x, (short)(area.top + CREDITS_BASELINE));
 	ab_string(kStrDirectedBy, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + 16 + 4 * LINE + 8));
+	Text(s, x, (short)(area.top + CREDITS_BASELINE + LINE));
 	ab_string(kStrAboutCopyright, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + 16 + 5 * LINE + 16));
+	Text(s, x, (short)(area.top + LEGAL_BASELINE));
 	ab_string(kStrLicence, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + 16 + 6 * LINE + 16));
+	Text(s, x, (short)(area.top + LEGAL_BASELINE + LINE));
 	{
 		/* The link, blue and underlined as on the web of the time. */
 		RGBColor blue = { 0x0000, 0x0000, 0xCCCC }, black = { 0, 0, 0 };

@@ -110,15 +110,15 @@ resource 'STR#' (128, "Wording") {
 /* About AirBeige: the icon and wording are drawn into item 3; item 4 lies
    over the link, sized to it at run time, so a click on it opens the page. */
 resource 'DLOG' (129, "About") {
-	{ 0, 0, 230, 336 }, dBoxProc, invisible, noGoAway, 0, 129, "", centerMainScreen
+	{ 0, 0, 238, 336 }, dBoxProc, invisible, noGoAway, 0, 129, "", centerMainScreen
 };
 
 resource 'DITL' (129, "About") {
 	{
-		{ 196, 250, 216, 320 }, Button { enabled, "OK" };
-		{ 196, 70, 216, 236 }, Button { enabled, "Acknowledgements…" };
-		{ 12, 12, 178, 324 }, UserItem { disabled };
-		{ 157, 64, 173, 324 }, UserItem { enabled }
+		{ 204, 250, 224, 320 }, Button { enabled, "OK" };
+		{ 204, 70, 224, 236 }, Button { enabled, "Acknowledgements…" };
+		{ 12, 12, 186, 324 }, UserItem { disabled };
+		{ 122, 64, 138, 324 }, UserItem { enabled }
 	}
 };
 

@@ -202,8 +202,9 @@ int main(void)
 		if (about) {
 			DialogItemType type;
 			Handle h;
-			Rect link, ok;
+			Rect link, ok, text;
 			char url[128];
+			GetDialogItem(about, 3, &type, &h, &text);
 			GetDialogItem(about, 4, &type, &h, &link);
 			GetDialogItem(about, 1, &type, &h, &ok);
 			ab_string(kStrProjectUrl, NULL, NULL, url, sizeof(url));
@@ -211,7 +212,8 @@ int main(void)
 			UseThemeFont(kThemeSystemFont, smSystemScript);
 			Check(link.right - link.left == TextWidth(url, 0, (short)strlen(url)) && link.bottom - link.top == 16,
 				"the link's click area is exactly the drawn address");
-			Check(ok.top - link.bottom >= 16, "the text keeps at least 16 pixels clear of the buttons");
+			Check(ok.top - text.bottom >= 16, "the text keeps at least 16 pixels clear of the buttons");
+			Check(link.top > text.top + 100 && link.bottom < text.bottom - 30, "the link sits between the credits and the licence lines");
 			{
 				/* A click on the link, as the Event Manager delivers it; Return
 				   follows, so a dialog that ignores the click answers OK rather
