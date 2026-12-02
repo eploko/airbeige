@@ -5,10 +5,14 @@
 #include <ControlDefinitions.h>
 #include <Controls.h>
 #include <Icons.h>
+#include <InternetConfig.h>
 #include <Resources.h>
 #include "strings.h"
 
-enum { kOK = 1, kAcknowledgements = 2, kAboutArea = 3, kLicenceArea = 2 };
+enum { kOK = 1, kAcknowledgements = 2, kAboutArea = 3, kLink = 4, kLicenceArea = 2 };
+
+#define LINE 18
+#define LINK_BASELINE (8 * LINE + 14)  /* below the area's top */
 
 static UserItemUPP gDrawUPP;
 
@@ -51,8 +55,60 @@ static pascal void DrawAbout(DialogRef dialog, DialogItemIndex item)
 	Version(version, sizeof(version));
 	ab_string(kStrVersion, version, NULL, s, sizeof(s));
 	Text(s, x, (short)(area.top + 52));
+	ab_string(kStrWrittenBy, NULL, NULL, s, sizeof(s));
+	Text(s, x, (short)(area.top + 16 + 3 * LINE + 8));
+	ab_string(kStrDirectedBy, NULL, NULL, s, sizeof(s));
+	Text(s, x, (short)(area.top + 16 + 4 * LINE + 8));
 	ab_string(kStrAboutCopyright, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + 70));
+	Text(s, x, (short)(area.top + 16 + 5 * LINE + 16));
+	ab_string(kStrLicence, NULL, NULL, s, sizeof(s));
+	Text(s, x, (short)(area.top + 16 + 6 * LINE + 16));
+	{
+		/* The link, blue and underlined as on the web of the time. */
+		RGBColor blue = { 0x0000, 0x0000, 0xCCCC }, black = { 0, 0, 0 };
+		ab_string(kStrProjectUrl, NULL, NULL, s, sizeof(s));
+		RGBForeColor(&blue);
+		TextFace(underline);
+		Text(s, x, (short)(area.top + LINK_BASELINE));
+		TextFace(normal);
+		RGBForeColor(&black);
+	}
+}
+
+/* The link's item covers exactly the drawn address. */
+static void PlaceLink(DialogRef dialog)
+{
+	DialogItemType type;
+	Handle h;
+	Rect area, link;
+	char s[128];
+	GrafPtr saved;
+	GetDialogItem(dialog, kAboutArea, &type, &h, &area);
+	GetPort(&saved);
+	SetPort((GrafPtr)GetDialogPort(dialog));
+	UseThemeFont(kThemeSystemFont, smSystemScript);
+	ab_string(kStrProjectUrl, NULL, NULL, s, sizeof(s));
+	link.left = (short)(area.left + 52);
+	link.right = (short)(link.left + TextWidth(s, 0, (short)strlen(s)));
+	link.bottom = (short)(area.top + LINK_BASELINE + 4);
+	link.top = (short)(link.bottom - 16);
+	SetPort(saved);
+	GetDialogItem(dialog, kLink, &type, &h, &area);
+	SetDialogItem(dialog, kLink, type, h, &link);
+}
+
+/* Opens the project page in the browser chosen in the Internet control panel. */
+static void OpenLink(void)
+{
+	ICInstance ic;
+	char url[128];
+	long start = 0, end;
+	ab_string(kStrProjectUrl, NULL, NULL, url, sizeof(url));
+	end = (long)strlen(url);
+	if (ICStart(&ic, 'ABge') != noErr) return;
+	ICFindConfigFile(ic, 0, NULL);
+	ICLaunchURL(ic, (ConstStr255Param)"\p", url, end, &start, &end);
+	ICStop(ic);
 }
 
 DialogRef ab_about_create(void)
@@ -65,6 +121,7 @@ DialogRef ab_about_create(void)
 	if (!gDrawUPP) gDrawUPP = NewUserItemUPP(DrawAbout);
 	GetDialogItem(dialog, kAboutArea, &type, &h, &r);
 	SetDialogItem(dialog, kAboutArea, type, (Handle)gDrawUPP, &r);
+	PlaceLink(dialog);
 	SetDialogDefaultItem(dialog, kOK);
 	ShowWindow(GetDialogWindow(dialog));
 	return dialog;
@@ -94,6 +151,7 @@ static void Run(DialogRef dialog, int about)
 	if (!dialog) return;
 	while (item != kOK) {
 		ModalDialog(NULL, &item);
+		if (about && item == kLink) OpenLink();
 		if (about && item == kAcknowledgements) {
 			DialogRef licences = ab_acknowledgements_create();
 			Run(licences, 0);

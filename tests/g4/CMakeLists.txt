@@ -123,4 +123,4 @@ add_application(AirBeigeG4Windows
     ${G4_UI_RESOURCES})
 target_include_directories(AirBeigeG4Windows PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
 target_compile_options(AirBeigeG4Windows PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(AirBeigeG4Windows -lAppearanceLib -lDragLib -lNavigationLib -lIconServicesLib)
+target_link_libraries(AirBeigeG4Windows -lAppearanceLib -lDragLib -lNavigationLib -lIconServicesLib -lInternetConfigLib)
