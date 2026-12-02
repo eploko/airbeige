@@ -90,6 +90,33 @@ int main(void)
 	ab_window_set_view(&view);
 	Show("status-playing", w);
 
+	{
+		/* Today's real figures, as the application formats them. */
+		static const char *const values[AB_VIEW_ROWS] = {
+			"192.0.2.149", "24,778, 2 late, all recovered", "within 3 ms of the sender",
+			"3 min 19 s", "112 \xB5s a packet", "AirPlay 1005" };
+		static const short labels[AB_VIEW_ROWS] = {
+			kStrAddress, kStrPackets, kStrTiming, kStrPlayingFor, kStrDecoding, kStrSender };
+		short closed_height, i;
+		ab_string(kStrVolume, "\xD0" "20", NULL, view.volume, sizeof(view.volume));
+		view.volume_level = 26;
+		for (i = 0; i < AB_VIEW_ROWS; i++) {
+			ab_string(labels[i], NULL, NULL, view.label[i], sizeof(view.label[0]));
+			strcpy(view.value[i], values[i]);
+		}
+		view.rows = AB_VIEW_ROWS;
+		ab_window_set_view(&view);
+		Show("status-volume", w);
+		closed_height = Height(w);
+		view.details_open = 1;
+		ab_window_set_view(&view);
+		Show("status-details", w);
+		Check(Height(w) > closed_height + AB_VIEW_ROWS * 14, "opening Details makes room for every line");
+		view.details_open = 0;
+		ab_window_set_view(&view);
+		Check(Height(w) == closed_height, "closing Details gives the room back");
+	}
+
 	ab_window_close();
 	fprintf(gOut, gFailures ? "FAILED: %d failures\n" : "PASSED: %d failures\n", gFailures);
 	fclose(gOut);

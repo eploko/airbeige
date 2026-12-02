@@ -18,10 +18,12 @@
 #include "bonjour.h"
 #include "log.h"
 #include "netinfo.h"
+#include "playback.h"
 #include "prefs.h"
 #include "rtp.h"
 #include "rtsp_server.h"
 #include "strings.h"
+#include "volume.h"
 #include "window.h"
 
 #ifndef AIRBEIGE_RUN_SECONDS
@@ -46,6 +48,15 @@ static uint8_t gIpv4[4], gMac[6];
 static unsigned long gLastNetworkTry;
 static OSErr gPrefsErr;
 static char gKeyMessage[256];
+static int gDetailsOpen;
+
+/* What the status window derives over time. */
+static uint32_t gLastPackets;
+static unsigned long gLastPacketTicks;  /* when audio last arrived */
+static unsigned long gStreamStartTicks; /* when the current session began streaming */
+static int gWasStreaming;
+static int32_t gTimingUs = -1;           /* worst smoothed timing error of the last 10 s */
+static unsigned long gTimingTicks;
 
 #if AIRBEIGE_DEV_KEY
 extern const char ab_dev_key_pem[];
@@ -214,11 +225,71 @@ static void ComputerName(char *out, size_t cap)
 	if (!out[0]) snprintf(out, cap, "Macintosh");
 }
 
+/* 24778 as "24,778". */
+static void Thousands(uint32_t n, char *out, size_t cap)
+{
+	if (n >= 1000000) snprintf(out, cap, "%lu,%03lu,%03lu", (unsigned long)(n / 1000000), (unsigned long)(n / 1000 % 1000), (unsigned long)(n % 1000));
+	else if (n >= 1000) snprintf(out, cap, "%lu,%03lu", (unsigned long)(n / 1000), (unsigned long)(n % 1000));
+	else snprintf(out, cap, "%lu", (unsigned long)n);
+}
+
+/* Hundredths of a decibel as "-20" or "-12.5", with an en dash for the sign
+   (Mac Roman has no minus sign). */
+static void Decibels(int32_t cdb, char *out, size_t cap)
+{
+	long a = cdb < 0 ? -(long)cdb : (long)cdb;
+	const char *sign = cdb < 0 ? "\xD0" : "";
+	if (a % 100 / 10 == 0) snprintf(out, cap, "%s%ld", sign, a / 100);
+	else snprintf(out, cap, "%s%ld.%ld", sign, a / 100, a % 100 / 10);
+}
+
+static void Row(ab_view *v, short label, const char *value)
+{
+	if (v->rows >= AB_VIEW_ROWS) return;
+	ab_string(label, NULL, NULL, v->label[v->rows], sizeof(v->label[0]));
+	snprintf(v->value[v->rows], sizeof(v->value[0]), "%s", value);
+	v->rows++;
+}
+
+/* Follows the session for the status window: when audio last arrived, how
+   long the session has streamed, and every 10 s the worst smoothed timing
+   error, read from playback and reset. */
+static void Track(const ab_server_state *state, const ab_rtp_stats *stats)
+{
+	unsigned long now = TickCount();
+	ab_playback_stats p;
+	if (state->streaming && !gWasStreaming) {
+		gStreamStartTicks = now;
+		gLastPackets = 0;
+		gTimingUs = -1;
+		gTimingTicks = now;
+	}
+	gWasStreaming = state->streaming;
+	if (!state->streaming) return;
+	if (stats->audio_packets != gLastPackets) {
+		gLastPackets = stats->audio_packets;
+		gLastPacketTicks = now;
+	}
+	if (now - gTimingTicks >= 600) {
+		gTimingTicks = now;
+		ab_playback_get_stats(&p);
+		if (p.centred_min_us != INT32_MAX) {
+			int32_t lo = p.centred_min_us < 0 ? -p.centred_min_us : p.centred_min_us;
+			int32_t hi = p.centred_max_us < 0 ? -p.centred_max_us : p.centred_max_us;
+			gTimingUs = lo > hi ? lo : hi;
+		}
+		ab_playback_reset_range();
+	}
+}
+
 static void CurrentView(ab_view *v)
 {
-	char peer[24];
+	char peer[24], a[32], b[32], value[48];
 	ab_server_state state;
+	ab_rtp_stats stats;
+	unsigned long seconds;
 	memset(v, 0, sizeof(*v));
+	v->details_open = gDetailsOpen;
 	if (!gHaveKey) {
 		v->mode = AB_VIEW_KEY;
 		memcpy(v->message, gKeyMessage, sizeof(v->message));
@@ -235,8 +306,12 @@ static void CurrentView(ab_view *v)
 		return;
 	}
 	ab_rtsp_server_state(&state);
+	ab_rtp_get_stats(&stats);
+	Track(&state, &stats);
 	Address(state.peer, peer, sizeof(peer));
-	if (state.streaming) {
+	Address(gIpv4, a, sizeof(a));
+	Row(v, kStrAddress, a);
+	if (state.streaming && TickCount() - gLastPacketTicks < 60) {
 		ab_string(kStrPlaying, peer, NULL, v->status, sizeof(v->status));
 		v->lamp = AB_LAMP_PLAYING;
 	} else if (state.connected) {
@@ -245,6 +320,45 @@ static void CurrentView(ab_view *v)
 	} else {
 		ab_string(kStrReady, NULL, NULL, v->status, sizeof(v->status));
 		v->lamp = AB_LAMP_IDLE;
+	}
+	if (!state.streaming) return;
+
+	if (state.have_volume) {
+		Decibels(state.volume_cdb, a, sizeof(a));
+		ab_string(kStrVolume, a, NULL, v->volume, sizeof(v->volume));
+		v->volume_level = (short)ab_volume_level(state.volume_cdb);
+	}
+	Thousands(stats.audio_packets, a, sizeof(a));
+	if (stats.resend_given_up) {
+		Thousands(stats.resend_given_up, b, sizeof(b));
+		ab_string(kStrPacketsLost, a, b, value, sizeof(value));
+	} else if (stats.audio_gaps) {
+		Thousands(stats.audio_gaps, b, sizeof(b));
+		ab_string(kStrPacketsLate, a, b, value, sizeof(value));
+	} else {
+		snprintf(value, sizeof(value), "%s", a);
+	}
+	Row(v, kStrPackets, value);
+	if (gTimingUs >= 0) {
+		long ms = ((long)gTimingUs + 999) / 1000; /* rounded up, at least 1 */
+		snprintf(a, sizeof(a), "%ld", ms < 1 ? 1L : ms);
+		ab_string(kStrTimingWithin, a, NULL, value, sizeof(value));
+		Row(v, kStrTiming, value);
+	}
+	seconds = (TickCount() - gStreamStartTicks) / 60;
+	snprintf(a, sizeof(a), "%lu", seconds / 60);
+	snprintf(b, sizeof(b), "%lu", seconds % 60);
+	ab_string(kStrMinutes, a, b, value, sizeof(value));
+	Row(v, kStrPlayingFor, value);
+	if (stats.decoded) {
+		snprintf(a, sizeof(a), "%lu", (unsigned long)stats.decode_us_average);
+		ab_string(kStrDecodingTime, a, NULL, value, sizeof(value));
+		Row(v, kStrDecoding, value);
+	}
+	if (state.airplay_version) {
+		snprintf(a, sizeof(a), "%d", state.airplay_version);
+		ab_string(kStrAirPlayVersion, a, NULL, value, sizeof(value));
+		Row(v, kStrSender, value);
 	}
 }
 
@@ -338,7 +452,16 @@ static void MouseDown(const EventRecord *e)
 		break;
 	case inContent:
 		if (w != FrontWindow()) SelectWindow(w);
-		else if (ab_window_is(w)) ab_window_click(e);
+		else if (ab_window_is(w)) {
+			ab_window_click(e);
+			if (ab_window_details_open() != gDetailsOpen) {
+				ab_settings settings;
+				gDetailsOpen = ab_window_details_open();
+				ab_prefs_settings(&settings);
+				settings.details_open = gDetailsOpen;
+				ab_prefs_set_settings(&settings);
+			}
+		}
 		break;
 	}
 }
@@ -429,6 +552,7 @@ int main(void)
 	if (!gNetwork) ab_log("No IPv4 address or Ethernet hardware address yet");
 	gHaveKey = LoadKey();
 	ab_prefs_settings(&settings);
+	gDetailsOpen = settings.details_open;
 	CurrentView(&view);
 	if (!ab_window_open(settings.window_top, settings.window_left, &view, KeyFile)) {
 		ab_log("Could not open the window");

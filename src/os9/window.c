@@ -20,19 +20,34 @@
 #define BUTTON_WIDTH 108
 #define BUTTON_HEIGHT 20
 #define MESSAGE_HEIGHT 50
-#define STATUS_HEIGHT 62
+#define STATUS_TOP 52        /* below the icon, name and status line */
+#define VOLUME_HEIGHT 34
+#define TRIANGLE_HEIGHT 20
+#define ROW_HEIGHT 16
+#define VALUE_LEFT 118
 
 static WindowRef gWindow;
-static ControlHandle gChoose;
+static ControlHandle gChoose, gTriangle;
 static ab_view gView;
 static ab_key_file_handler gHandler;
 static DragTrackingHandlerUPP gTrackUPP;
 static DragReceiveHandlerUPP gReceiveUPP;
 static int gHilited;
 
+static short VolumeTop(void)
+{
+	return STATUS_TOP;
+}
+
+static short TriangleTop(const ab_view *v)
+{
+	return (short)(STATUS_TOP + (v->volume[0] ? VOLUME_HEIGHT : 0));
+}
+
 static short Height(const ab_view *v)
 {
-	if (v->mode == AB_VIEW_STATUS) return STATUS_HEIGHT;
+	if (v->mode == AB_VIEW_STATUS)
+		return (short)(TriangleTop(v) + TRIANGLE_HEIGHT + (v->details_open && v->rows ? v->rows * ROW_HEIGHT + 4 : 0) + 8);
 	return WELL_TOP + WELL_HEIGHT + 12 + (v->message[0] ? MESSAGE_HEIGHT + 10 : 0) + BUTTON_HEIGHT + MARGIN;
 }
 
@@ -44,12 +59,16 @@ static void WellRect(Rect *r)
 static void PlaceControls(void)
 {
 	short bottom = Height(&gView) - MARGIN;
-	if (!gChoose) return;
+	if (!gChoose || !gTriangle) return;
 	if (gView.mode == AB_VIEW_KEY) {
+		HideControl(gTriangle);
 		MoveControl(gChoose, WIDTH - MARGIN - BUTTON_WIDTH, bottom - BUTTON_HEIGHT);
 		ShowControl(gChoose);
 	} else {
 		HideControl(gChoose);
+		MoveControl(gTriangle, MARGIN, (short)(TriangleTop(&gView) + 2));
+		SetControlValue(gTriangle, gView.details_open ? 1 : 0);
+		ShowControl(gTriangle);
 	}
 }
 
@@ -150,6 +169,38 @@ static void DrawStatus(void)
 		x += 15;
 	}
 	Text(gView.status, x, 44);
+
+	if (gView.volume[0]) {
+		Rect meter, fill;
+		short top = VolumeTop();
+		Text(gView.volume, MARGIN + 44, (short)(top + 12));
+		SetRect(&meter, MARGIN + 44, (short)(top + 18), WIDTH - MARGIN, (short)(top + 28));
+		Colour(0xFFFF, 0xFFFF, 0xFFFF);
+		PaintRect(&meter);
+		fill = meter;
+		InsetRect(&fill, 1, 1);
+		fill.right = (short)(fill.left + (long)(fill.right - fill.left) * gView.volume_level / 256);
+		Colour(0x3333, 0x6666, 0xCCCC);
+		PaintRect(&fill);
+		Colour(0, 0, 0);
+		FrameRect(&meter);
+	}
+
+	{
+		char s[32];
+		short top = TriangleTop(&gView), i;
+		ab_string(kStrDetails, NULL, NULL, s, sizeof(s));
+		Text(s, MARGIN + 18, (short)(top + 13));
+		if (gView.details_open) {
+			for (i = 0; i < gView.rows; i++) {
+				short baseline = (short)(top + TRIANGLE_HEIGHT + 12 + i * ROW_HEIGHT);
+				Colour(0x3333, 0x3333, 0x3333);
+				Text(gView.label[i], MARGIN + 18, baseline);
+				Colour(0, 0, 0);
+				Text(gView.value[i], VALUE_LEFT, baseline);
+			}
+		}
+	}
 }
 
 void ab_window_update(void)
@@ -265,6 +316,9 @@ WindowRef ab_window_open(short top, short left, const ab_view *view, ab_key_file
 	ab_pstring(s, title);
 	SetRect(&button, 0, 0, BUTTON_WIDTH, BUTTON_HEIGHT);
 	gChoose = NewControl(gWindow, &button, title, false, 0, 0, 1, kControlPushButtonProc, 0);
+	SetRect(&button, 0, 0, 12, 12);
+	gTriangle = NewControl(gWindow, &button, (ConstStr255Param)"\p", false, gView.details_open ? 1 : 0, 0, 1,
+		kControlTriangleAutoToggleProc, 0);
 	PlaceControls();
 	gTrackUPP = NewDragTrackingHandlerUPP(Track);
 	gReceiveUPP = NewDragReceiveHandlerUPP(Receive);
@@ -282,6 +336,7 @@ void ab_window_close(void)
 	DisposeWindow(gWindow);
 	gWindow = NULL;
 	gChoose = NULL;
+	gTriangle = NULL;
 }
 
 int ab_window_is(WindowRef w)
@@ -292,6 +347,7 @@ int ab_window_is(WindowRef w)
 void ab_window_activate(int active)
 {
 	if (gChoose) HiliteControl(gChoose, active ? 0 : 255);
+	if (gTriangle) HiliteControl(gTriangle, active ? 0 : 255);
 }
 
 static pascal void NavEvents(NavEventCallbackMessage message, NavCBRecPtr params, void *context)
@@ -332,9 +388,21 @@ void ab_window_click(const EventRecord *e)
 	GetPort(&saved);
 	SetPort((GrafPtr)gWindow);
 	GlobalToLocal(&p);
-	if (FindControl(p, gWindow, &control) && control == gChoose && TrackControl(control, p, NULL))
-		ab_window_choose_file();
+	if (FindControl(p, gWindow, &control) && TrackControl(control, p, NULL)) {
+		if (control == gChoose) {
+			ab_window_choose_file();
+		} else if (control == gTriangle) {
+			ab_view v = gView;
+			v.details_open = GetControlValue(gTriangle) != 0;
+			ab_window_set_view(&v);
+		}
+	}
 	SetPort(saved);
+}
+
+int ab_window_details_open(void)
+{
+	return gView.details_open;
 }
 
 void ab_window_position(short *top, short *left)

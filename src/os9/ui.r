@@ -78,6 +78,21 @@ resource 'STR#' (128, "Wording") {
 		"Write a log file to:";
 		"Choose…";
 		"AirBeige Log";
-		"Save the AirBeige log as:"
+		"Save the AirBeige log as:";
+		/* 23-36: the status window's volume and Details */
+		"Volume ^0 dB";
+		"Details";
+		"Address";
+		"Packets";
+		"^0, ^1 late, all recovered";
+		"^0, ^1 lost";
+		"Timing";
+		"within ^0 ms of the sender";
+		"Playing for";
+		"^0 min ^1 s";
+		"Decoding";
+		"^0 µs a packet";
+		"Sender";
+		"AirPlay ^0"
 	}
 };

@@ -358,8 +358,13 @@ void ab_rtsp_server_state(ab_server_state *state)
 		if (c->ep == kOTInvalidEndpointRef) continue;
 		if (!state->connected || c->streaming) memcpy(state->peer, c->peer, 4);
 		state->connected = 1;
-		if (c->streaming) state->streaming = 1;
+		if (c->streaming) {
+			state->streaming = 1;
+			state->airplay_version = c->session.stream.airplay_version;
+		}
 	}
+	state->have_volume = gHaveAirplayVolume;
+	state->volume_cdb = gAirplayVolumeCdb;
 }
 
 void ab_rtsp_server_stop(void)

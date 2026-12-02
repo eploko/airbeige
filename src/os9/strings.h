@@ -10,7 +10,10 @@ enum {
 	kStrStarting, kStrReady, kStrConnected, kStrPlaying, kStrNoNetwork,
 	kStrTitleMain, kStrTitlePrefs, kStrTitleAck,
 	kStrAboutTag, kStrAboutCopyright,
-	kStrPrefsLog, kStrPrefsChoose, kStrPrefsDefaultName, kStrPrefsSavePrompt
+	kStrPrefsLog, kStrPrefsChoose, kStrPrefsDefaultName, kStrPrefsSavePrompt,
+	kStrVolume, kStrDetails, kStrAddress, kStrPackets, kStrPacketsLate, kStrPacketsLost,
+	kStrTiming, kStrTimingWithin, kStrPlayingFor, kStrMinutes, kStrDecoding, kStrDecodingTime,
+	kStrSender, kStrAirPlayVersion
 };
 
 /* The string at index, with each ^0 and ^1 replaced by arg0 and arg1 (which

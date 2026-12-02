@@ -23,6 +23,9 @@ typedef struct {
 	int connected;
 	int streaming;
 	uint8_t peer[4];
+	int airplay_version;         /* the streaming sender's, 0 if unknown */
+	int have_volume;             /* a sender has set the volume since AirBeige started */
+	int32_t volume_cdb;          /* the last volume set, hundredths of a decibel */
 } ab_server_state;
 void ab_rtsp_server_state(ab_server_state *state);
 void ab_rtsp_server_stop(void);

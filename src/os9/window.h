@@ -15,12 +15,20 @@ typedef enum { AB_VIEW_KEY, AB_VIEW_STATUS } ab_view_mode;
 
 typedef enum { AB_LAMP_NONE, AB_LAMP_IDLE, AB_LAMP_PLAYING } ab_lamp;
 
+#define AB_VIEW_ROWS 6
+
 typedef struct {
 	ab_view_mode mode;
 	char message[256];   /* key: why the last file was refused, or "" */
 	char name[64];       /* status: the name senders see */
 	char status[128];    /* status: the status line */
 	ab_lamp lamp;
+	char volume[32];     /* status: "Volume -20 dB", or "" for no volume row */
+	short volume_level;  /* 0..256, the meter */
+	int details_open;    /* the Details triangle */
+	int rows;            /* Details lines, each a label and a value */
+	char label[AB_VIEW_ROWS][24];
+	char value[AB_VIEW_ROWS][48];
 } ab_view;
 
 /* Called with the file the user dropped or chose. */
@@ -42,6 +50,9 @@ void ab_window_click(const EventRecord *e);
 
 /* Shows the Open dialog and gives the chosen file to the handler. */
 void ab_window_choose_file(void);
+
+/* Whether the user has the Details triangle open (it toggles on a click). */
+int ab_window_details_open(void);
 
 /* The window's top left in global coordinates, for the preferences. */
 void ab_window_position(short *top, short *left);
