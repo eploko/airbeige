@@ -11,9 +11,6 @@
 #include "rtp.h"
 #include "rtsp_server.h"
 
-#ifndef AIRBEIGE_LOG_FILE
-#define AIRBEIGE_LOG_FILE "AirBeige Log"
-#endif
 #ifndef AIRBEIGE_RUN_SECONDS
 #define AIRBEIGE_RUN_SECONDS 0 /* 0: run until Cmd-Q or Cmd-. */
 #endif
@@ -34,11 +31,8 @@ extern const char ab_dev_key_pem[];
 static int LoadKey(void)
 {
 	uint8_t der[AB_KEY_DER_MAX];
-	size_t len;
+	size_t len = ab_prefs_key(der, sizeof(der));
 	ab_key_status status;
-	OSErr err = ab_prefs_init("AirBeige Preferences");
-	if (err) ab_log("Preferences: unavailable (%d)", err);
-	len = ab_prefs_key(der, sizeof(der));
 	if (len) {
 		status = ab_airport_key_from_der(&gKey, der, len);
 		ab_log("Key: the stored key %s (status %d)", status == AB_KEY_OK ? "is loaded" : "was refused", (int)status);
@@ -51,6 +45,27 @@ static int LoadKey(void)
 #else
 	ab_log("Key: none stored, so AirBeige cannot accept AirPlay.");
 	return 0;
+#endif
+}
+
+static OSErr gPrefsErr;
+
+/* Development and test builds name a log file (AIRBEIGE_LOG_FILE) and always
+   write it. Otherwise the log goes to a file only when Preferences say so,
+   to the file chosen there. */
+static void StartLog(void)
+{
+#ifndef AIRBEIGE_LOG_FILE
+	ab_settings settings;
+	FSSpec spec;
+#endif
+	gPrefsErr = ab_prefs_init("AirBeige Preferences");
+#ifdef AIRBEIGE_LOG_FILE
+	ab_log_open(AIRBEIGE_LOG_FILE);
+#else
+	ab_prefs_settings(&settings);
+	if (settings.log_enabled && ab_prefs_log_file(&spec)) ab_log_open_file(&spec);
+	else ab_log_open(NULL);
 #endif
 }
 
@@ -68,8 +83,9 @@ int main(void)
 #endif
 	EventRecord e;
 
-	ab_log_open(AIRBEIGE_LOG_FILE);
+	StartLog();
 	ab_log("AirBeige starting");
+	if (gPrefsErr) ab_log("Preferences: unavailable (%d)", gPrefsErr);
 	if (InitOpenTransport() != noErr) {
 		ab_log("Open Transport is not available");
 		ab_log_close();

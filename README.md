@@ -64,7 +64,7 @@ cmake --build build/os9
 
 The application is `build/os9/src/os9/AirBeige.bin` (MacBinary; StuffIt Expander turns it back into the application), with `AirBeige.dsk`, a disk image, beside it. Builds are optimised by default: unoptimised, the RSA signature takes about 470 ms on the G4.
 
-Two cache variables help testing: `AIRBEIGE_LOG_FILE` names the log file (default `AirBeige Log`, next to the application), and `AIRBEIGE_RUN_SECONDS` quits after that many seconds (default 0: run until Cmd-Q).
+Two cache variables help testing: `AIRBEIGE_LOG_FILE` makes AirBeige always write its log to that file next to the application (empty by default, when the log follows Preferences), and `AIRBEIGE_RUN_SECONDS` quits after that many seconds (default 0: run until Cmd-Q).
 
 **Tests on the old Mac** run through Retro68's LaunchAPPL, with LaunchAPPLServer running on the old Mac and accepting TCP connections. Results come back in the log. For example:
 
@@ -87,7 +87,7 @@ LaunchAPPL -e tcp --tcp-address <old Mac's address> build/os9/tests/g4/AirBeigeG
 
 ## Running
 
-Copy `AirBeige.bin` to the old Mac, expand it, and open AirBeige. It shows a log window and writes the same log to **AirBeige Log** next to itself. On the sender, choose the old Mac's name as the output. Quit with Cmd-Q.
+Copy `AirBeige.bin` to the old Mac, expand it, and open AirBeige. It shows a log window, and writes the log to a file only when its preferences say so. On the sender, choose the old Mac's name as the output. Quit with Cmd-Q.
 
 ## Repository layout
 

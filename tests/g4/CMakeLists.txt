@@ -97,3 +97,11 @@ add_application(AirBeigeG4Prefs CONSOLE
     "${CMAKE_SOURCE_DIR}/src/os9/size.r")
 target_include_directories(AirBeigeG4Prefs PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
 target_compile_options(AirBeigeG4Prefs PRIVATE -Wall -Wextra -Werror)
+
+# The log writer: the user's log appended with CR line ends, test logs emptied with LF.
+add_application(AirBeigeG4Log CONSOLE
+    log_test.c
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/size.r")
+target_include_directories(AirBeigeG4Log PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
+target_compile_options(AirBeigeG4Log PRIVATE -Wall -Wextra -Werror)

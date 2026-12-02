@@ -2,36 +2,80 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 #include <Events.h>
+#include <Script.h>
 
-static FILE *gFile;
+static short gRef;          /* the open log file, or 0 */
+static char gEol;
 static unsigned long gStartTicks;
+
+/* Opens spec for writing, creating it if missing; emptied or appended to. */
+static void Open(const FSSpec *spec, int empty, char eol)
+{
+	OSErr err;
+	gStartTicks = TickCount();
+	gRef = 0;
+	gEol = eol;
+	err = FSpCreate(spec, 'ttxt', 'TEXT', smSystemScript);
+	if (err && err != dupFNErr) return;
+	if (FSpOpenDF(spec, fsRdWrPerm, &gRef) != noErr) {
+		gRef = 0;
+		return;
+	}
+	if (empty) SetEOF(gRef, 0);
+	else SetFPos(gRef, fsFromLEOF, 0);
+}
 
 void ab_log_open(const char *file_name)
 {
-	gStartTicks = TickCount();
-	gFile = fopen(file_name, "w");
+	FSSpec spec;
+	Str255 name;
+	OSErr err;
+	if (!file_name) {
+		gStartTicks = TickCount();
+		gRef = 0;
+		return;
+	}
+	name[0] = (unsigned char)strlen(file_name);
+	memcpy(name + 1, file_name, name[0]);
+	err = FSMakeFSSpec(0, 0, name, &spec);
+	if (err && err != fnfErr) {
+		gStartTicks = TickCount();
+		gRef = 0;
+		return;
+	}
+	Open(&spec, 1, '\n');
+}
+
+void ab_log_open_file(const FSSpec *spec)
+{
+	Open(spec, 0, '\r');
 }
 
 void ab_log(const char *format, ...)
 {
 	unsigned long ticks = TickCount() - gStartTicks;
-	unsigned long seconds = ticks / 60, hundredths = (ticks % 60) * 100 / 60;
+	char line[512];
+	int n;
+	long count;
 	va_list ap;
 
-	printf("%5lu.%02lu ", seconds, hundredths);
-	va_start(ap, format); vprintf(format, ap); va_end(ap);
-	printf("\n");
-	if (gFile) {
-		fprintf(gFile, "%5lu.%02lu ", seconds, hundredths);
-		va_start(ap, format); vfprintf(gFile, format, ap); va_end(ap);
-		fprintf(gFile, "\n");
-		fflush(gFile);
+	n = snprintf(line, sizeof(line), "%5lu.%02lu ", ticks / 60, (ticks % 60) * 100 / 60);
+	va_start(ap, format);
+	vsnprintf(line + n, sizeof(line) - (size_t)n - 1, format, ap);
+	va_end(ap);
+	printf("%s\n", line);
+	if (gRef) {
+		n = (int)strlen(line);
+		line[n++] = gEol;
+		count = n;
+		FSWrite(gRef, &count, line);
 	}
 }
 
 void ab_log_close(void)
 {
-	if (gFile) fclose(gFile);
-	gFile = NULL;
+	if (gRef) FSClose(gRef);
+	gRef = 0;
 }

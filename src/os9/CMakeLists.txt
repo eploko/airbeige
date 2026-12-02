@@ -22,9 +22,10 @@ target_compile_definitions(mdns PRIVATE DebugStr=AirBeigeDebugStr)
 # without volatile. It handles a few packets a second; speed does not matter.
 target_compile_options(mdns PRIVATE -w -O0)
 
-# For testing through LaunchAPPL: run for a fixed time and log to "out".
+# For testing through LaunchAPPL: run for a fixed time and always log to a
+# file next to the application ("out"). Empty: the log follows Preferences.
 set(AIRBEIGE_RUN_SECONDS 0 CACHE STRING "Quit after this many seconds (0: run until Cmd-Q)")
-set(AIRBEIGE_LOG_FILE "AirBeige Log" CACHE STRING "Log file name, next to the application")
+set(AIRBEIGE_LOG_FILE "" CACHE STRING "Always log to this file next to the application, for testing (empty: as Preferences say)")
 
 # The icon family, generated from the PNGs in icons/ (tools/png_to_icons.py).
 set(AIRBEIGE_ICONS_R "${CMAKE_CURRENT_BINARY_DIR}/icons.r")
@@ -53,9 +54,10 @@ add_application(AirBeige CONSOLE CREATOR ABge
 # "has bundle" is set. Only the MacBinary file (AirBeige.bin) gets the flag.
 add_custom_command(TARGET AirBeige_APPL POST_BUILD
     COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/set_bundle_bit.py" "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.bin")
-target_compile_definitions(AirBeige PRIVATE
-    AIRBEIGE_RUN_SECONDS=${AIRBEIGE_RUN_SECONDS}
-    "AIRBEIGE_LOG_FILE=\"${AIRBEIGE_LOG_FILE}\"")
+target_compile_definitions(AirBeige PRIVATE AIRBEIGE_RUN_SECONDS=${AIRBEIGE_RUN_SECONDS})
+if(AIRBEIGE_LOG_FILE)
+    target_compile_definitions(AirBeige PRIVATE "AIRBEIGE_LOG_FILE=\"${AIRBEIGE_LOG_FILE}\"")
+endif()
 # Development builds for LaunchAPPL may carry the developer's key; releases never do.
 option(AIRBEIGE_EMBED_DEV_KEY "Build the AIRBEIGE_KEY_PEM key into AirBeige, for testing on the G4 only" OFF)
 if(AIRBEIGE_EMBED_DEV_KEY)
