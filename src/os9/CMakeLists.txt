@@ -27,19 +27,13 @@ target_compile_options(mdns PRIVATE -w -O0)
 set(AIRBEIGE_RUN_SECONDS 0 CACHE STRING "Quit after this many seconds (0: run until Cmd-Q)")
 set(AIRBEIGE_LOG_FILE "" CACHE STRING "Always log to this file next to the application, for testing (empty: as Preferences say)")
 
-# The icon family, generated from the PNGs in icons/ (tools/png_to_icons.py).
-set(AIRBEIGE_ICONS_R "${CMAKE_CURRENT_BINARY_DIR}/icons.r")
-add_custom_command(
-    OUTPUT "${AIRBEIGE_ICONS_R}"
-    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/png_to_icons.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/icons/airbeige-32.png" "${CMAKE_CURRENT_SOURCE_DIR}/icons/airbeige-16.png"
-        "${AIRBEIGE_ICONS_R}"
-    DEPENDS "${CMAKE_SOURCE_DIR}/tools/png_to_icons.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/icons/airbeige-32.png" "${CMAKE_CURRENT_SOURCE_DIR}/icons/airbeige-16.png"
-    COMMENT "Generating AirBeige's icon resources")
+include(resources.cmake)
+airbeige_ui_resources(AIRBEIGE_UI_RESOURCES)
 
-add_application(AirBeige CONSOLE CREATOR ABge
+add_application(AirBeige CREATOR ABge
     main.c
+    window.c
+    strings.c
     log.c
     netinfo.c
     prefs.c
@@ -49,7 +43,7 @@ add_application(AirBeige CONSOLE CREATOR ABge
     playback.c
     size.r
     finder.r
-    "${AIRBEIGE_ICONS_R}")
+    ${AIRBEIGE_UI_RESOURCES})
 # Retro68 writes the Finder flags as zero; the Finder reads the icon only when
 # "has bundle" is set. Only the MacBinary file (AirBeige.bin) gets the flag.
 add_custom_command(TARGET AirBeige_APPL POST_BUILD
@@ -70,4 +64,5 @@ endif()
 target_compile_options(AirBeige PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(AirBeige airbeige_core mdns
     -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib
-    -lOpenTptUtilsAppPPC -lOpenTransportUtilLib -lUnicodeConverter -lTextCommon -lSoundLib)
+    -lOpenTptUtilsAppPPC -lOpenTransportUtilLib -lUnicodeConverter -lTextCommon -lSoundLib
+    -lAppearanceLib -lDragLib -lNavigationLib -lIconServicesLib)

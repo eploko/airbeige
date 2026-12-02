@@ -3,7 +3,7 @@
 
 #include <Files.h>
 
-/* Timestamped lines to the console window and, when one is open, a log file.
+/* Timestamped lines to a log file, when one is open.
    Task time only: it uses stdio and the File Manager. */
 
 /* For tests and development builds: a fresh file of that name in the

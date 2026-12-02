@@ -1,0 +1,350 @@
+#include "window.h"
+
+#include <string.h>
+#include <AppleEvents.h>
+#include <Appearance.h>
+#include <ControlDefinitions.h>
+#include <Controls.h>
+#include <Drag.h>
+#include <Folders.h>
+#include <Icons.h>
+#include <Navigation.h>
+#include <TextEdit.h>
+#include <TextUtils.h>
+#include "strings.h"
+
+#define WIDTH 340
+#define MARGIN 14
+#define WELL_TOP 54
+#define WELL_HEIGHT 104
+#define BUTTON_WIDTH 108
+#define BUTTON_HEIGHT 20
+#define MESSAGE_HEIGHT 50
+#define STATUS_HEIGHT 62
+
+static WindowRef gWindow;
+static ControlHandle gChoose;
+static ab_view gView;
+static ab_key_file_handler gHandler;
+static DragTrackingHandlerUPP gTrackUPP;
+static DragReceiveHandlerUPP gReceiveUPP;
+static int gHilited;
+
+static short Height(const ab_view *v)
+{
+	if (v->mode == AB_VIEW_STATUS) return STATUS_HEIGHT;
+	return WELL_TOP + WELL_HEIGHT + 12 + (v->message[0] ? MESSAGE_HEIGHT + 10 : 0) + BUTTON_HEIGHT + MARGIN;
+}
+
+static void WellRect(Rect *r)
+{
+	SetRect(r, MARGIN, WELL_TOP, WIDTH - MARGIN, WELL_TOP + WELL_HEIGHT);
+}
+
+static void PlaceControls(void)
+{
+	short bottom = Height(&gView) - MARGIN;
+	if (!gChoose) return;
+	if (gView.mode == AB_VIEW_KEY) {
+		MoveControl(gChoose, WIDTH - MARGIN - BUTTON_WIDTH, bottom - BUTTON_HEIGHT);
+		ShowControl(gChoose);
+	} else {
+		HideControl(gChoose);
+	}
+}
+
+static void Text(const char *s, short left, short baseline)
+{
+	MoveTo(left, baseline);
+	DrawText(s, 0, (short)strlen(s));
+}
+
+static void Centred(const char *s, short centre, short baseline)
+{
+	Text(s, (short)(centre - TextWidth(s, 0, (short)strlen(s)) / 2), baseline);
+}
+
+static void Wrapped(const char *s, short left, short top, short right, short bottom)
+{
+	Rect r;
+	SetRect(&r, left, top, right, bottom);
+	TETextBox(s, (long)strlen(s), &r, teFlushDefault);
+}
+
+static void Colour(unsigned short r, unsigned short g, unsigned short b)
+{
+	RGBColor c;
+	c.red = r; c.green = g; c.blue = b;
+	RGBForeColor(&c);
+}
+
+static void DrawKey(void)
+{
+	char s[256];
+	Rect r, icon;
+	IconRef doc;
+
+	UseThemeFont(kThemeSystemFont, smSystemScript);
+	ab_string(kStrFirstIntro, NULL, NULL, s, sizeof(s));
+	Wrapped(s, MARGIN, 12, WIDTH - MARGIN, WELL_TOP - 4);
+
+	WellRect(&r);
+	Colour(0xEEEE, 0xEEEE, 0xEEEE);
+	PaintRoundRect(&r, 12, 12);
+	Colour(0x5555, 0x5555, 0x5555);
+	PenSize(2, 2);
+	PenPat(&qd.gray);
+	FrameRoundRect(&r, 12, 12);
+	PenNormal();
+	Colour(0, 0, 0);
+
+	SetRect(&icon, WIDTH / 2 - 16, WELL_TOP + 14, WIDTH / 2 + 16, WELL_TOP + 46);
+	if (GetIconRef(kOnSystemDisk, kSystemIconsCreator, kGenericDocumentIcon, &doc) == noErr) {
+		PlotIconRef(&icon, kAlignNone, kTransformNone, kIconServicesNormalUsageFlag, doc);
+		ReleaseIconRef(doc);
+	}
+	UseThemeFont(kThemeEmphasizedSystemFont, smSystemScript);
+	ab_string(kStrFirstDrop, NULL, NULL, s, sizeof(s));
+	Centred(s, WIDTH / 2, WELL_TOP + 66);
+	UseThemeFont(kThemeSmallSystemFont, smSystemScript);
+	ab_string(kStrFirstHint, NULL, NULL, s, sizeof(s));
+	Centred(s, WIDTH / 2, WELL_TOP + 84);
+
+	if (gView.message[0]) {
+		short top = WELL_TOP + WELL_HEIGHT + 12;
+		SetRect(&r, MARGIN, top, WIDTH - MARGIN, top + MESSAGE_HEIGHT);
+		Colour(0xFFFF, 0xFFFF, 0xFFFF);
+		PaintRect(&r);
+		Colour(0, 0, 0);
+		FrameRect(&r);
+		UseThemeFont(kThemeEmphasizedSystemFont, smSystemScript);
+		Text("!", MARGIN + 10, top + 17);
+		UseThemeFont(kThemeSystemFont, smSystemScript);
+		{
+			/* TETextBox erases its box in the background colour: white here. */
+			RGBColor saved, white = { 0xFFFF, 0xFFFF, 0xFFFF };
+			GetBackColor(&saved);
+			RGBBackColor(&white);
+			Wrapped(gView.message, MARGIN + 24, top + 5, WIDTH - MARGIN - 8, top + MESSAGE_HEIGHT - 4);
+			RGBBackColor(&saved);
+		}
+	}
+}
+
+static void DrawStatus(void)
+{
+	Rect icon, lamp;
+	short x = MARGIN + 32 + 12;
+	SetRect(&icon, MARGIN, 14, MARGIN + 32, 46);
+	PlotIconID(&icon, kAlignNone, kTransformNone, 128);
+	UseThemeFont(kThemeEmphasizedSystemFont, smSystemScript);
+	Text(gView.name, x, 27);
+	UseThemeFont(kThemeSystemFont, smSystemScript);
+	if (gView.lamp != AB_LAMP_NONE) {
+		SetRect(&lamp, x, 35, x + 9, 44);
+		if (gView.lamp == AB_LAMP_PLAYING) Colour(0x1D1D, 0x8F8F, 0x3A3A);
+		else Colour(0xBBBB, 0xBBBB, 0xBBBB);
+		PaintOval(&lamp);
+		Colour(0, 0, 0);
+		FrameOval(&lamp);
+		x += 15;
+	}
+	Text(gView.status, x, 44);
+}
+
+void ab_window_update(void)
+{
+	GrafPtr saved;
+	if (!gWindow) return;
+	GetPort(&saved);
+	SetPort((GrafPtr)gWindow);
+	BeginUpdate(gWindow);
+	EraseRect(&gWindow->portRect);
+	if (gView.mode == AB_VIEW_KEY) DrawKey();
+	else DrawStatus();
+	DrawControls(gWindow);
+	EndUpdate(gWindow);
+	SetPort(saved);
+}
+
+static void Invalidate(void)
+{
+	GrafPtr saved;
+	GetPort(&saved);
+	SetPort((GrafPtr)gWindow);
+	InvalRect(&gWindow->portRect);
+	SetPort(saved);
+}
+
+void ab_window_set_view(const ab_view *view)
+{
+	short old;
+	if (!gWindow || memcmp(view, &gView, sizeof(gView)) == 0) return;
+	old = Height(&gView);
+	gView = *view;
+	if (Height(&gView) != old) SizeWindow(gWindow, WIDTH, Height(&gView), true);
+	PlaceControls();
+	Invalidate();
+}
+
+static int HasFile(DragRef drag)
+{
+	UInt16 items;
+	ItemReference item;
+	FlavorFlags flags;
+	return CountDragItems(drag, &items) == noErr && items == 1
+		&& GetDragItemReferenceNumber(drag, 1, &item) == noErr
+		&& GetFlavorFlags(drag, item, flavorTypeHFS, &flags) == noErr;
+}
+
+static pascal OSErr Track(DragTrackingMessage message, WindowRef w, void *refcon, DragRef drag)
+{
+	RgnHandle rgn;
+	Rect r;
+	(void)refcon;
+	if (w != gWindow) return noErr;
+	if (message == kDragTrackingEnterWindow && gView.mode == AB_VIEW_KEY && HasFile(drag) && !gHilited) {
+		rgn = NewRgn();
+		WellRect(&r);
+		RectRgn(rgn, &r);
+		ShowDragHilite(drag, rgn, true);
+		DisposeRgn(rgn);
+		gHilited = 1;
+	} else if (message == kDragTrackingLeaveWindow && gHilited) {
+		HideDragHilite(drag);
+		gHilited = 0;
+	}
+	return noErr;
+}
+
+static pascal OSErr Receive(WindowRef w, void *refcon, DragRef drag)
+{
+	ItemReference item;
+	HFSFlavor hfs;
+	Size size = sizeof(hfs);
+	(void)refcon;
+	if (gHilited) {
+		HideDragHilite(drag);
+		gHilited = 0;
+	}
+	if (w != gWindow || gView.mode != AB_VIEW_KEY || !HasFile(drag)) return dragNotAcceptedErr;
+	if (GetDragItemReferenceNumber(drag, 1, &item) != noErr
+		|| GetFlavorData(drag, item, flavorTypeHFS, &hfs, &size, 0) != noErr)
+		return dragNotAcceptedErr;
+	if (gHandler) gHandler(&hfs.fileSpec);
+	return noErr;
+}
+
+static int OnScreen(short top, short left)
+{
+	Point p;
+	p.v = (short)(top - 8);
+	p.h = (short)(left + 40);
+	return (top || left) && PtInRgn(p, GetGrayRgn());
+}
+
+WindowRef ab_window_open(short top, short left, const ab_view *view, ab_key_file_handler handler)
+{
+	Rect bounds, button;
+	Str255 title;
+	char s[64];
+
+	gView = *view;
+	gHandler = handler;
+	if (!OnScreen(top, left)) {
+		top = 64;
+		left = 40;
+	}
+	SetRect(&bounds, left, top, left + WIDTH, top + Height(&gView));
+	ab_string(kStrTitleMain, NULL, NULL, s, sizeof(s));
+	ab_pstring(s, title);
+	gWindow = NewCWindow(NULL, &bounds, title, false, noGrowDocProc, (WindowRef)-1, true, 0);
+	if (!gWindow) return NULL;
+	SetThemeWindowBackground(gWindow, kThemeBrushDialogBackgroundActive, false);
+	ab_string(kStrFirstButton, NULL, NULL, s, sizeof(s));
+	ab_pstring(s, title);
+	SetRect(&button, 0, 0, BUTTON_WIDTH, BUTTON_HEIGHT);
+	gChoose = NewControl(gWindow, &button, title, false, 0, 0, 1, kControlPushButtonProc, 0);
+	PlaceControls();
+	gTrackUPP = NewDragTrackingHandlerUPP(Track);
+	gReceiveUPP = NewDragReceiveHandlerUPP(Receive);
+	InstallTrackingHandler(gTrackUPP, gWindow, NULL);
+	InstallReceiveHandler(gReceiveUPP, gWindow, NULL);
+	ShowWindow(gWindow);
+	return gWindow;
+}
+
+void ab_window_close(void)
+{
+	if (!gWindow) return;
+	RemoveTrackingHandler(gTrackUPP, gWindow);
+	RemoveReceiveHandler(gReceiveUPP, gWindow);
+	DisposeWindow(gWindow);
+	gWindow = NULL;
+	gChoose = NULL;
+}
+
+int ab_window_is(WindowRef w)
+{
+	return w && w == gWindow;
+}
+
+void ab_window_activate(int active)
+{
+	if (gChoose) HiliteControl(gChoose, active ? 0 : 255);
+}
+
+static pascal void NavEvents(NavEventCallbackMessage message, NavCBRecPtr params, void *context)
+{
+	(void)context;
+	if (message == kNavCBEvent && params->eventData.eventDataParms.event->what == updateEvt
+		&& (WindowRef)params->eventData.eventDataParms.event->message == gWindow)
+		ab_window_update();
+}
+
+void ab_window_choose_file(void)
+{
+	NavDialogOptions options;
+	NavReplyRecord reply;
+	NavEventUPP events;
+	AEKeyword keyword;
+	DescType type;
+	FSSpec spec;
+	Size size;
+	if (!NavServicesAvailable() || NavGetDefaultDialogOptions(&options) != noErr) return;
+	options.dialogOptionFlags |= kNavNoTypePopup;
+	options.dialogOptionFlags &= ~(kNavAllowMultipleFiles | kNavAllowPreviews);
+	events = NewNavEventUPP(NavEvents);
+	if (NavGetFile(NULL, &reply, &options, events, NULL, NULL, NULL, NULL) == noErr) {
+		if (reply.validRecord && AEGetNthPtr(&reply.selection, 1, typeFSS, &keyword, &type,
+				&spec, sizeof(spec), &size) == noErr && gHandler)
+			gHandler(&spec);
+		NavDisposeReply(&reply);
+	}
+	DisposeNavEventUPP(events);
+}
+
+void ab_window_click(const EventRecord *e)
+{
+	GrafPtr saved;
+	Point p = e->where;
+	ControlHandle control;
+	GetPort(&saved);
+	SetPort((GrafPtr)gWindow);
+	GlobalToLocal(&p);
+	if (FindControl(p, gWindow, &control) && control == gChoose && TrackControl(control, p, NULL))
+		ab_window_choose_file();
+	SetPort(saved);
+}
+
+void ab_window_position(short *top, short *left)
+{
+	GrafPtr saved;
+	Point p = { 0, 0 };
+	GetPort(&saved);
+	SetPort((GrafPtr)gWindow);
+	LocalToGlobal(&p);
+	SetPort(saved);
+	*top = p.v;
+	*left = p.h;
+}

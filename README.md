@@ -43,8 +43,6 @@ python3 tools/extract_shairport_key.py <shairport-sync source dir> airport_expre
 
 AirBeige contains no key: it is given the key at run time and checks it is the AirPort Express one. Building it does not need the key. The tests that sign and decrypt do, passed as `AIRBEIGE_KEY_PEM`; without it they are not built, and CMake says which. `-DAIRBEIGE_EMBED_DEV_KEY=ON` also builds the key into a development AirBeige for testing on the old Mac through LaunchAPPL; never give such a build to anyone. The key ends up as C in the build directory, so keep builds in `build/`, which git ignores.
 
-AirBeige cannot yet be given the key while it runs, so for now only a development build accepts AirPlay.
-
 ## Building and testing
 
 **Host tests** (the portable core: RTSP, SDP, crypto, clock, timeline, volume, ALAC and the rest):
@@ -87,7 +85,7 @@ LaunchAPPL -e tcp --tcp-address <old Mac's address> build/os9/tests/g4/AirBeigeG
 
 ## Running
 
-Copy `AirBeige.bin` to the old Mac, expand it, and open AirBeige. It shows a log window, and writes the log to a file only when its preferences say so. On the sender, choose the old Mac's name as the output. Quit with Cmd-Q.
+Copy `AirBeige.bin` to the old Mac, expand it, and open AirBeige. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the old Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Cmd-Q.
 
 ## Repository layout
 

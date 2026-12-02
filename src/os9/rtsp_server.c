@@ -349,6 +349,19 @@ void ab_rtsp_server_idle(void)
 		if (gConnections[i].ep != kOTInvalidEndpointRef) Poll(&gConnections[i]);
 }
 
+void ab_rtsp_server_state(ab_server_state *state)
+{
+	int i;
+	memset(state, 0, sizeof(*state));
+	for (i = 0; i < MAX_CONNECTIONS; i++) {
+		Connection *c = &gConnections[i];
+		if (c->ep == kOTInvalidEndpointRef) continue;
+		if (!state->connected || c->streaming) memcpy(state->peer, c->peer, 4);
+		state->connected = 1;
+		if (c->streaming) state->streaming = 1;
+	}
+}
+
 void ab_rtsp_server_stop(void)
 {
 	int i;

@@ -105,3 +105,17 @@ add_application(AirBeigeG4Log CONSOLE
     "${CMAKE_SOURCE_DIR}/src/os9/size.r")
 target_include_directories(AirBeigeG4Log PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
 target_compile_options(AirBeigeG4Log PRIVATE -Wall -Wextra -Werror)
+
+# The window in each state, drawn on the G4 and sent back as pixels.
+include("${CMAKE_SOURCE_DIR}/src/os9/resources.cmake")
+airbeige_ui_resources(G4_UI_RESOURCES)
+add_application(AirBeigeG4Windows
+    windows_test.c
+    snapshot.c
+    "${CMAKE_SOURCE_DIR}/src/os9/window.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/strings.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/size.r"
+    ${G4_UI_RESOURCES})
+target_include_directories(AirBeigeG4Windows PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
+target_compile_options(AirBeigeG4Windows PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(AirBeigeG4Windows -lAppearanceLib -lDragLib -lNavigationLib -lIconServicesLib)

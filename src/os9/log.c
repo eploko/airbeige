@@ -65,7 +65,6 @@ void ab_log(const char *format, ...)
 	va_start(ap, format);
 	vsnprintf(line + n, sizeof(line) - (size_t)n - 1, format, ap);
 	va_end(ap);
-	printf("%s\n", line);
 	if (gRef) {
 		n = (int)strlen(line);
 		line[n++] = gEol;

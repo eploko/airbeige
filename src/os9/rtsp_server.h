@@ -16,6 +16,15 @@
 int ab_rtsp_server_start(uint16_t port, const ab_airport_key *airport, const uint8_t ipv4[4],
 	const uint8_t device_id[6], const ab_ports *udp_ports);
 void ab_rtsp_server_idle(void);
+
+/* What the status line shows: whether a sender is connected, whether its
+   session is streaming, and the sender's address. */
+typedef struct {
+	int connected;
+	int streaming;
+	uint8_t peer[4];
+} ab_server_state;
+void ab_rtsp_server_state(ab_server_state *state);
 void ab_rtsp_server_stop(void);
 
 #endif

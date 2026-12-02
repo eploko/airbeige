@@ -1,0 +1,23 @@
+#ifndef AIRBEIGE_STRINGS_H
+#define AIRBEIGE_STRINGS_H
+
+#include <stddef.h>
+
+/* AirBeige's wording: the 'STR#' 128 list in ui.r, in Mac Roman. */
+enum {
+	kStrFirstIntro = 1, kStrFirstDrop, kStrFirstHint, kStrFirstButton,
+	kStrErrNotPem, kStrErrWrongKey, kStrErrRead, kStrErrSave,
+	kStrStarting, kStrReady, kStrConnected, kStrPlaying, kStrNoNetwork,
+	kStrTitleMain, kStrTitlePrefs, kStrTitleAck,
+	kStrAboutTag, kStrAboutCopyright,
+	kStrPrefsLog, kStrPrefsChoose, kStrPrefsDefaultName, kStrPrefsSavePrompt
+};
+
+/* The string at index, with each ^0 and ^1 replaced by arg0 and arg1 (which
+   may be NULL when unused). Always NUL-terminated; cut short if out is. */
+void ab_string(short index, const char *arg0, const char *arg1, char *out, size_t cap);
+
+/* A C string as a Pascal string, cut at 255 characters. */
+void ab_pstring(const char *s, unsigned char *out);
+
+#endif

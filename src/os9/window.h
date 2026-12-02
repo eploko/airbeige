@@ -1,0 +1,49 @@
+#ifndef AIRBEIGE_WINDOW_H
+#define AIRBEIGE_WINDOW_H
+
+#include <Events.h>
+#include <Files.h>
+#include <MacWindows.h>
+
+/* AirBeige's one window. It shows what the application gives it, either
+   asking for the AirPort Express key (a drop well, Choose File…, and why the
+   last file was refused) or the receiver's status. It knows nothing about
+   AirPlay: a key file dropped on it or chosen goes to the application's
+   handler. Task time only. */
+
+typedef enum { AB_VIEW_KEY, AB_VIEW_STATUS } ab_view_mode;
+
+typedef enum { AB_LAMP_NONE, AB_LAMP_IDLE, AB_LAMP_PLAYING } ab_lamp;
+
+typedef struct {
+	ab_view_mode mode;
+	char message[256];   /* key: why the last file was refused, or "" */
+	char name[64];       /* status: the name senders see */
+	char status[128];    /* status: the status line */
+	ab_lamp lamp;
+} ab_view;
+
+/* Called with the file the user dropped or chose. */
+typedef void (*ab_key_file_handler)(const FSSpec *file);
+
+/* Opens the window at top, left (global coordinates; 0, 0 or off every
+   screen: the default place). Returns NULL if it could not. */
+WindowRef ab_window_open(short top, short left, const ab_view *view, ab_key_file_handler handler);
+void ab_window_close(void);
+
+/* Shows view, redrawing only if it changed. */
+void ab_window_set_view(const ab_view *view);
+
+/* Event routing from the application's loop. */
+int ab_window_is(WindowRef w);
+void ab_window_update(void);
+void ab_window_activate(int active);
+void ab_window_click(const EventRecord *e);
+
+/* Shows the Open dialog and gives the chosen file to the handler. */
+void ab_window_choose_file(void);
+
+/* The window's top left in global coordinates, for the preferences. */
+void ab_window_position(short *top, short *left);
+
+#endif
