@@ -7,6 +7,7 @@
 #include "bonjour.h"
 #include "log.h"
 #include "netinfo.h"
+#include "prefs.h"
 #include "rtp.h"
 #include "rtsp_server.h"
 
@@ -26,17 +27,29 @@ static ab_airport_key gKey;
 extern const char ab_dev_key_pem[];
 #endif
 
-/* Development builds (AIRBEIGE_EMBED_DEV_KEY) carry the developer's key for
-   testing through LaunchAPPL. Release builds contain no key; until AirBeige
-   can be given one, they cannot accept AirPlay. */
+/* The key comes from the preferences file, where it is kept once given.
+   Development builds (AIRBEIGE_EMBED_DEV_KEY) fall back to the developer's
+   key for testing through LaunchAPPL, without storing it. Release builds
+   contain no key; until AirBeige can be given one, they cannot accept AirPlay. */
 static int LoadKey(void)
 {
+	uint8_t der[AB_KEY_DER_MAX];
+	size_t len;
+	ab_key_status status;
+	OSErr err = ab_prefs_init("AirBeige Preferences");
+	if (err) ab_log("Preferences: unavailable (%d)", err);
+	len = ab_prefs_key(der, sizeof(der));
+	if (len) {
+		status = ab_airport_key_from_der(&gKey, der, len);
+		ab_log("Key: the stored key %s (status %d)", status == AB_KEY_OK ? "is loaded" : "was refused", (int)status);
+		if (status == AB_KEY_OK) return 1;
+	}
 #if AIRBEIGE_DEV_KEY
-	ab_key_status status = ab_airport_key_from_pem(&gKey, ab_dev_key_pem, strlen(ab_dev_key_pem));
+	status = ab_airport_key_from_pem(&gKey, ab_dev_key_pem, strlen(ab_dev_key_pem));
 	ab_log("Key: the development key %s (status %d)", status == AB_KEY_OK ? "is loaded" : "was refused", (int)status);
 	return status == AB_KEY_OK;
 #else
-	ab_log("Key: none. This build contains no AirPort Express key, so it cannot accept AirPlay.");
+	ab_log("Key: none stored, so AirBeige cannot accept AirPlay.");
 	return 0;
 #endif
 }

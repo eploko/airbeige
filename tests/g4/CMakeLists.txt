@@ -88,3 +88,12 @@ add_application(AirBeigeG4Latency CONSOLE
     "${CMAKE_SOURCE_DIR}/src/os9/size.r")
 target_include_directories(AirBeigeG4Latency PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
 target_link_libraries(AirBeigeG4Latency -lSoundLib)
+
+# The preferences file: key, settings and log alias across relaunches, renames and damage.
+add_application(AirBeigeG4Prefs CONSOLE
+    prefs_test.c
+    "${CMAKE_SOURCE_DIR}/src/os9/prefs.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/size.r")
+target_include_directories(AirBeigeG4Prefs PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
+target_compile_options(AirBeigeG4Prefs PRIVATE -Wall -Wextra -Werror)

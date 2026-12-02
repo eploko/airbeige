@@ -41,6 +41,7 @@ add_application(AirBeige CONSOLE CREATOR ABge
     main.c
     log.c
     netinfo.c
+    prefs.c
     bonjour.c
     rtsp_server.c
     rtp.c
