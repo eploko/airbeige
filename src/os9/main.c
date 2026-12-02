@@ -14,6 +14,7 @@
 #include <OpenTransport.h>
 #include <TextUtils.h>
 #include <ToolUtils.h>
+#include "about.h"
 #include "airport_key.h"
 #include "bonjour.h"
 #include "log.h"
@@ -402,10 +403,6 @@ static void AdjustMenus(void)
 	for (i = 1; i <= kPrefsItem; i++) DisableItem(edit, i);
 }
 
-static void About(void)
-{
-	/* The About box arrives with the interface's later steps. */
-}
 
 static void DoMenuCommand(long choice)
 {
@@ -413,7 +410,7 @@ static void DoMenuCommand(long choice)
 	Str255 name;
 	switch (menu) {
 	case kAppleMenu:
-		if (item == kAboutItem) About();
+		if (item == kAboutItem) ab_about_run();
 		else {
 			GetMenuItemText(GetMenuHandle(kAppleMenu), item, name);
 			OpenDeskAcc(name);

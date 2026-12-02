@@ -113,8 +113,10 @@ add_application(AirBeigeG4Windows
     windows_test.c
     snapshot.c
     "${CMAKE_SOURCE_DIR}/src/os9/window.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/about.c"
     "${CMAKE_SOURCE_DIR}/src/os9/strings.c"
     "${CMAKE_SOURCE_DIR}/src/os9/size.r"
+    "${CMAKE_SOURCE_DIR}/src/os9/finder.r"
     ${G4_UI_RESOURCES})
 target_include_directories(AirBeigeG4Windows PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
 target_compile_options(AirBeigeG4Windows PRIVATE -Wall -Wextra -Werror)

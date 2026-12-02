@@ -4,6 +4,8 @@
    The string indices are named in strings.h; keep the two in step. */
 #include "Menus.r"
 #include "MacTypes.r"
+#include "Dialogs.r"
+#include "Controls.r"
 
 resource 'MBAR' (128) {
 	{ 128, 129, 130, 131 }
@@ -93,6 +95,49 @@ resource 'STR#' (128, "Wording") {
 		"Decoding";
 		"^0 µs a packet";
 		"Sender";
-		"AirPlay ^0"
+		"AirPlay ^0";
+		/* 37: About box */
+		"Version ^0"
+	}
+};
+
+/* About AirBeige: the icon and wording are drawn into item 3. */
+resource 'DLOG' (129, "About") {
+	{ 0, 0, 158, 336 }, dBoxProc, invisible, noGoAway, 0, 129, "", centerMainScreen
+};
+
+resource 'DITL' (129, "About") {
+	{
+		{ 124, 250, 144, 320 }, Button { enabled, "OK" };
+		{ 124, 96, 144, 234 }, Button { enabled, "Acknowledgements…" };
+		{ 12, 12, 116, 324 }, UserItem { disabled }
+	}
+};
+
+/* Both dialogs draw with the Platinum background and an embedding control
+   hierarchy, which the scrolling text box (it holds a scroll bar) needs. */
+resource 'dlgx' (129) {
+	versionZero { kDialogFlagsUseThemeBackground + kDialogFlagsUseControlHierarchy + kDialogFlagsUseThemeControls }
+};
+
+resource 'dlgx' (130) {
+	versionZero { kDialogFlagsUseThemeBackground + kDialogFlagsUseControlHierarchy + kDialogFlagsUseThemeControls }
+};
+
+/* Acknowledgements: item 2 is Appearance's scrolling text box (procID 432,
+   kControlScrollTextBoxProc), its value the 'TEXT' resource it shows. As a
+   dialog item, ModalDialog tracks its scroll bar. */
+resource 'CNTL' (130, "Licences") {
+	{ 12, 12, 304, 450 }, 128, visible, 0, 0, 432, 0, ""
+};
+
+resource 'DLOG' (130, "Acknowledgements") {
+	{ 0, 0, 352, 462 }, movableDBoxProc, invisible, noGoAway, 0, 130, "", centerMainScreen
+};
+
+resource 'DITL' (130, "Acknowledgements") {
+	{
+		{ 318, 378, 338, 448 }, Button { enabled, "OK" };
+		{ 12, 12, 304, 450 }, Control { enabled, 130 }
 	}
 };

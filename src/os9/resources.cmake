@@ -1,5 +1,6 @@
 # The generated resources AirBeige's interface needs: the wording and menus
-# (ui.r, turned into Mac Roman escapes) and the icon family (from icons/).
+# (ui.r, turned into Mac Roman escapes), the icon family (from icons/) and
+# the licences shown in Acknowledgements.
 # Each directory that builds an application with them gets its own copies,
 # since CMake only tracks generated files within one directory.
 function(airbeige_ui_resources out_var)
@@ -17,5 +18,16 @@ function(airbeige_ui_resources out_var)
             "${os9}/icons/airbeige-32.png" "${os9}/icons/airbeige-16.png" "${icons_r}"
         DEPENDS "${CMAKE_SOURCE_DIR}/tools/png_to_icons.py" "${os9}/icons/airbeige-32.png" "${os9}/icons/airbeige-16.png"
         COMMENT "Generating AirBeige's icon resources")
-    set(${out_var} "${ui_r}" "${icons_r}" PARENT_SCOPE)
+    set(ack_r "${CMAKE_CURRENT_BINARY_DIR}/acknowledgements.r")
+    set(tp "${CMAKE_SOURCE_DIR}/third_party")
+    add_custom_command(
+        OUTPUT "${ack_r}"
+        COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" "${ack_r}"
+            "BearSSL=${tp}/bearssl/LICENSE.txt"
+            "Apple Lossless Audio Codec=${tp}/alac/LICENSE"
+            "mDNSResponder=${tp}/mdnsresponder/LICENSE"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py"
+            "${tp}/bearssl/LICENSE.txt" "${tp}/alac/LICENSE" "${tp}/mdnsresponder/LICENSE"
+        COMMENT "Gathering the licences for Acknowledgements")
+    set(${out_var} "${ui_r}" "${icons_r}" "${ack_r}" PARENT_SCOPE)
 endfunction()

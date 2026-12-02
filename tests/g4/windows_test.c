@@ -9,6 +9,8 @@
 #include <Events.h>
 #include <Fonts.h>
 #include <Menus.h>
+#include <Resources.h>
+#include "about.h"
 #include "snapshot.h"
 #include "strings.h"
 #include "window.h"
@@ -37,6 +39,14 @@ static void Show(const char *name, WindowRef w)
 			ab_window_update();
 	}
 	Check(ab_snapshot(gOut, name, w), name);
+}
+
+static int Find(const char *text, long len, const char *what)
+{
+	long n = (long)strlen(what), i;
+	for (i = 0; i + n <= len; i++)
+		if (memcmp(text + i, what, (size_t)n) == 0) return 1;
+	return 0;
 }
 
 static short Height(WindowRef w)
@@ -118,6 +128,33 @@ int main(void)
 	}
 
 	ab_window_close();
+
+	{
+		DialogRef about = ab_about_create(), licences;
+		Handle text = GetResource('TEXT', 128);
+		Check(about != NULL, "the About box opens");
+		if (about) {
+			DrawDialog(about);
+			Show("about", GetDialogWindow(about));
+			DisposeDialog(about);
+		}
+		Check(text && GetHandleSize(text) > 9000 && memcmp(*text, "BearSSL", 7) == 0,
+			"the licences are built in, starting with BearSSL");
+		if (text) {
+			HLock(text);
+			Check(Find(*text, GetHandleSize(text), "Apple Lossless Audio Codec") && Find(*text, GetHandleSize(text), "mDNSResponder"),
+				"and include ALAC's and mDNSResponder's");
+			HUnlock(text);
+		}
+		licences = ab_acknowledgements_create();
+		Check(licences != NULL, "the Acknowledgements window opens");
+		if (licences) {
+			DrawDialog(licences);
+			Show("acknowledgements", GetDialogWindow(licences));
+			DisposeDialog(licences);
+		}
+	}
+
 	fprintf(gOut, gFailures ? "FAILED: %d failures\n" : "PASSED: %d failures\n", gFailures);
 	fclose(gOut);
 	return 0;

@@ -33,6 +33,7 @@ airbeige_ui_resources(AIRBEIGE_UI_RESOURCES)
 add_application(AirBeige CREATOR ABge
     main.c
     window.c
+    about.c
     strings.c
     log.c
     netinfo.c
