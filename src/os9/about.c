@@ -145,17 +145,84 @@ DialogRef ab_acknowledgements_create(void)
 	return dialog;
 }
 
+/* The About box's events pass through here before the Dialog Manager. Under
+   a control hierarchy an enabled user item becomes a user pane that reports
+   no hit, so ModalDialog never answers a click on the link; the filter does.
+   It also shows the pointing hand while the mouse is over the link. Anything
+   else goes to the standard filter (Return and Enter for OK). */
+static ModalFilterUPP gFilterUPP;
+static int gOverLink;
+
+static void LinkRect(DialogRef dialog, Rect *r)
+{
+	DialogItemType type;
+	Handle h;
+	GetDialogItem(dialog, kLink, &type, &h, r);
+}
+
+static void TrackCursor(DialogRef dialog)
+{
+	Point p;
+	Rect link;
+	int over;
+	GetMouse(&p);
+	LinkRect(dialog, &link);
+	over = PtInRect(p, &link);
+	if (over != gOverLink) {
+		SetThemeCursor(over ? kThemePointingHandCursor : kThemeArrowCursor);
+		gOverLink = over;
+	}
+}
+
+static pascal Boolean AboutFilter(DialogRef dialog, EventRecord *e, DialogItemIndex *item)
+{
+	ModalFilterUPP standard;
+	GrafPtr saved;
+	Point p;
+	Rect link;
+	Boolean handled = false;
+	GetPort(&saved);
+	SetPort((GrafPtr)GetDialogPort(dialog));
+	TrackCursor(dialog);
+	if (e->what == mouseDown) {
+		p = e->where;
+		GlobalToLocal(&p);
+		LinkRect(dialog, &link);
+		if (PtInRect(p, &link)) {
+			*item = kLink;
+			handled = true;
+		}
+	}
+	SetPort(saved);
+	if (handled) return true;
+	return GetStdFilterProc(&standard) == noErr && InvokeModalFilterUPP(dialog, e, item, standard);
+}
+
+DialogItemIndex ab_about_next_item(DialogRef about)
+{
+	DialogItemIndex item = 0;
+	(void)about;
+	if (!gFilterUPP) gFilterUPP = NewModalFilterUPP(AboutFilter);
+	ModalDialog(gFilterUPP, &item);
+	return item;
+}
+
 static void Run(DialogRef dialog, int about)
 {
 	DialogItemIndex item = 0;
 	if (!dialog) return;
 	while (item != kOK) {
-		ModalDialog(NULL, &item);
+		if (about) item = ab_about_next_item(dialog);
+		else ModalDialog(NULL, &item);
 		if (about && item == kLink) OpenLink();
 		if (about && item == kAcknowledgements) {
 			DialogRef licences = ab_acknowledgements_create();
 			Run(licences, 0);
 		}
+	}
+	if (about && gOverLink) {
+		SetThemeCursor(kThemeArrowCursor);
+		gOverLink = 0;
 	}
 	DisposeDialog(dialog);
 }

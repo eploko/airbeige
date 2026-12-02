@@ -212,6 +212,26 @@ int main(void)
 			Check(link.right - link.left == TextWidth(url, 0, (short)strlen(url)) && link.bottom - link.top == 16,
 				"the link's click area is exactly the drawn address");
 			Check(ok.top - link.bottom >= 16, "the text keeps at least 16 pixels clear of the buttons");
+			{
+				/* A click on the link, as the Event Manager delivers it; Return
+				   follows, so a dialog that ignores the click answers OK rather
+				   than waiting for ever. */
+				EvQElPtr queued;
+				Point centre;
+				DialogItemIndex hit;
+				centre.h = (short)((link.left + link.right) / 2);
+				centre.v = (short)((link.top + link.bottom) / 2);
+				LocalToGlobal(&centre);
+				FlushEvents(everyEvent, 0);
+				if (PPostEvent(mouseDown, 0, &queued) == noErr) queued->evtQWhere = centre;
+				if (PPostEvent(mouseUp, 0, &queued) == noErr) queued->evtQWhere = centre;
+				PostEvent(keyDown, 0x0D);
+				hit = ab_about_next_item(about);
+				Check(hit == AB_ABOUT_LINK, "a click on the link is reported as the link");
+				FlushEvents(everyEvent, 0);
+				PostEvent(keyDown, 0x0D);
+				Check(ab_about_next_item(about) == AB_ABOUT_OK, "Return still presses OK");
+			}
 			ButtonsFit(about, "About");
 			DrawDialog(about);
 			Show("about", GetDialogWindow(about));
