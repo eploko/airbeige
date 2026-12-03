@@ -3,11 +3,13 @@
 
 #include <stddef.h>
 #include <Dialogs.h>
+#include "modal.h"
 
 /* The About box and the Acknowledgements window it opens. Task time only. */
 
-/* Shows About AirBeige until OK; Acknowledgements… opens the licences. */
-void ab_about_run(void);
+/* Shows About AirBeige until OK; Acknowledgements… opens the licences.
+   Events the dialogs leave to the application go to events. */
+void ab_about_run(ab_modal_events events);
 
 /* The dialogs, made and drawn but not run: for tests that look at them.
    Dispose with DisposeDialog. */

@@ -4,13 +4,14 @@
 #include <stddef.h>
 #include <Dialogs.h>
 #include <Files.h>
+#include "modal.h"
 
 /* Edit › Preferences…: whether to write a log, and where. Task time only. */
 
 /* Runs the dialog. On OK the settings and the log file's alias are stored
    and 1 is returned, so the caller can apply them; Cancel returns 0 and
-   stores nothing. */
-int ab_prefs_window_run(void);
+   stores nothing. Events the dialogs leave to the application go to events. */
+int ab_prefs_window_run(ab_modal_events events);
 
 /* The dialog made and drawn, showing log_enabled and file (NULL: none
    chosen), but not run: for tests. Dispose with DisposeDialog. */

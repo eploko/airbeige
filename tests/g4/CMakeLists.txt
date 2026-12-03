@@ -115,6 +115,7 @@ add_application(AirBeigeG4Windows
     "${CMAKE_SOURCE_DIR}/src/os9/window.c"
     "${CMAKE_SOURCE_DIR}/src/os9/about.c"
     "${CMAKE_SOURCE_DIR}/src/os9/prefs_window.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/modal.c"
     "${CMAKE_SOURCE_DIR}/src/os9/prefs.c"
     "${CMAKE_SOURCE_DIR}/src/os9/log.c"
     "${CMAKE_SOURCE_DIR}/src/os9/strings.c"

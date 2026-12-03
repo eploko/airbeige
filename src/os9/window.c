@@ -369,19 +369,10 @@ void ab_window_activate(int active)
 	if (gTriangle) HiliteControl(gTriangle, active ? 0 : 255);
 }
 
-static pascal void NavEvents(NavEventCallbackMessage message, NavCBRecPtr params, void *context)
-{
-	(void)context;
-	if (message == kNavCBEvent && params->eventData.eventDataParms.event->what == updateEvt
-		&& (WindowRef)params->eventData.eventDataParms.event->message == gWindow)
-		ab_window_update();
-}
-
-void ab_window_choose_file(void)
+void ab_window_choose_file(ab_modal_events events)
 {
 	NavDialogOptions options;
 	NavReplyRecord reply;
-	NavEventUPP events;
 	AEKeyword keyword;
 	DescType type;
 	FSSpec spec;
@@ -389,17 +380,15 @@ void ab_window_choose_file(void)
 	if (!NavServicesAvailable() || NavGetDefaultDialogOptions(&options) != noErr) return;
 	options.dialogOptionFlags |= kNavNoTypePopup;
 	options.dialogOptionFlags &= ~(kNavAllowMultipleFiles | kNavAllowPreviews);
-	events = NewNavEventUPP(NavEvents);
-	if (NavGetFile(NULL, &reply, &options, events, NULL, NULL, NULL, NULL) == noErr) {
+	if (NavGetFile(NULL, &reply, &options, ab_modal_nav(events), NULL, NULL, NULL, NULL) == noErr) {
 		if (reply.validRecord && AEGetNthPtr(&reply.selection, 1, typeFSS, &keyword, &type,
 				&spec, sizeof(spec), &size) == noErr && gHandler)
 			gHandler(&spec);
 		NavDisposeReply(&reply);
 	}
-	DisposeNavEventUPP(events);
 }
 
-void ab_window_click(const EventRecord *e)
+void ab_window_click(const EventRecord *e, ab_modal_events events)
 {
 	GrafPtr saved;
 	Point p = e->where;
@@ -409,7 +398,7 @@ void ab_window_click(const EventRecord *e)
 	GlobalToLocal(&p);
 	if (FindControl(p, gWindow, &control) && TrackControl(control, p, NULL)) {
 		if (control == gChoose) {
-			ab_window_choose_file();
+			ab_window_choose_file(events);
 		} else if (control == gTriangle) {
 			ab_view v = gView;
 			v.details_open = GetControlValue(gTriangle) != 0;

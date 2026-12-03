@@ -11,6 +11,7 @@
 #include <Menus.h>
 #include <Menus.h>
 #include <Resources.h>
+#include <Timer.h>
 #include "about.h"
 #include "prefs_window.h"
 #include "snapshot.h"
@@ -108,6 +109,63 @@ static void MenusMatch(void)
 	}
 }
 
+/* Stands in for the application while a dialog runs its own loop: counts
+   the idle time the loop passes on, draws the window when asked, and after
+   30 null events presses Escape. */
+static int gNulls, gUpdates;
+static volatile int gEscaped;
+
+static void Escape(void)
+{
+	if (gEscaped) return;
+	gEscaped = 1;
+	PostEvent(keyDown, 0x351B); /* Escape: key code 0x35, character 0x1B */
+}
+
+static void TestEvents(const EventRecord *e)
+{
+	if (e->what == nullEvent) gNulls++;
+	else if (e->what == updateEvt && ab_window_is((WindowRef)e->message)) {
+		gUpdates++;
+		ab_window_update();
+	}
+	if (gNulls >= 30) Escape();
+}
+
+/* A watchdog presses Escape 10 seconds after a dialog opens, even if the
+   dialog passes nothing on, so a broken loop fails the checks instead of
+   leaving the G4 waiting for a person. It runs at interrupt time, as the
+   keyboard driver does when it posts a key. */
+static TMTask gWatchdog;
+
+static pascal void Watchdog(TMTaskPtr task)
+{
+	(void)task;
+	Escape();
+}
+
+/* Readies TestEvents for one dialog, with w needing a redraw behind it. */
+static void Expect(WindowRef w)
+{
+	static TimerUPP upp;
+	GrafPtr saved;
+	gNulls = gUpdates = gEscaped = 0;
+	GetPort(&saved);
+	SetPort((GrafPtr)w);
+	InvalRect(&w->portRect);
+	SetPort(saved);
+	if (!upp) upp = NewTimerUPP(Watchdog);
+	memset(&gWatchdog, 0, sizeof(gWatchdog));
+	gWatchdog.tmAddr = upp;
+	InsTime((QElemPtr)&gWatchdog);
+	PrimeTime((QElemPtr)&gWatchdog, 10000);
+}
+
+static void Done(void)
+{
+	RmvTime((QElemPtr)&gWatchdog);
+}
+
 static short Height(WindowRef w)
 {
 	return (short)(w->portRect.bottom - w->portRect.top);
@@ -164,6 +222,22 @@ int main(void)
 	Check(!((WindowPeek)w)->visible, "closing hides the window");
 	ab_window_show();
 	Check(((WindowPeek)w)->visible && FrontWindow() == w, "Window \xC4 AirBeige Status shows it again, in front");
+
+	/* The receiver's idle work runs from these events, so a dialog must pass
+	   them on for as long as it is open, and the window's redraw with them. */
+	Expect(w);
+	ab_window_choose_file(TestEvents);
+	Done();
+	Check(gNulls >= 30, "idle time reaches the application while the Open dialog is open");
+	Check(gUpdates > 0, "and so does the window's redraw");
+	Expect(w);
+	{
+		int result = ab_prefs_window_run(TestEvents);
+		Done();
+		Check(result == 0, "Escape cancels Preferences");
+	}
+	Check(gNulls >= 30, "idle time reaches the application while Preferences is open");
+	Check(gUpdates > 0, "and so does the window's redraw");
 
 	{
 		/* Today's real figures, as the application formats them. */

@@ -134,7 +134,7 @@ DialogRef ab_prefs_window_create(int log_enabled, const FSSpec *file)
 
 /* The Save dialog: on a choice, makes the file if it is new (an alias needs
    a file to point at) and remembers it. Returns 1 if a file was chosen. */
-static int ChooseFile(void)
+static int ChooseFile(ab_modal_events events)
 {
 	NavDialogOptions options;
 	NavReplyRecord reply;
@@ -150,7 +150,7 @@ static int ChooseFile(void)
 	ab_string(kStrPrefsSavePrompt, NULL, NULL, s, sizeof(s));
 	ab_pstring(s, options.message);
 	options.dialogOptionFlags |= kNavNoTypePopup;
-	if (NavPutFile(NULL, &reply, &options, NULL, 'TEXT', 'ttxt', NULL) != noErr) return 0;
+	if (NavPutFile(NULL, &reply, &options, ab_modal_nav(events), 'TEXT', 'ttxt', NULL) != noErr) return 0;
 	if (reply.validRecord && AEGetNthPtr(&reply.selection, 1, typeFSS, &keyword, &type, &spec, sizeof(spec), &size) == noErr) {
 		OSErr err = FSpCreate(&spec, 'ttxt', 'TEXT', smSystemScript);
 		if (err == noErr || err == dupFNErr) {
@@ -164,7 +164,7 @@ static int ChooseFile(void)
 	return chosen;
 }
 
-int ab_prefs_window_run(void)
+int ab_prefs_window_run(ab_modal_events events)
 {
 	ab_settings settings;
 	FSSpec file;
@@ -176,13 +176,13 @@ int ab_prefs_window_run(void)
 	dialog = ab_prefs_window_create(settings.log_enabled && have, have ? &file : NULL);
 	if (!dialog) return 0;
 	while (item != kOK && item != kCancel) {
-		ModalDialog(NULL, &item);
+		ab_modal_dialog(events, &item);
 		if (item == kChoose) {
-			if (ChooseFile()) gEnabled = 1;
+			if (ChooseFile(events)) gEnabled = 1;
 			ShowState(dialog);
 		} else if (item == kLogBox) {
 			/* Logging needs somewhere to write: ask first if nothing is chosen. */
-			if (!gEnabled && !gHaveFile && !ChooseFile()) {
+			if (!gEnabled && !gHaveFile && !ChooseFile(events)) {
 				ShowState(dialog);
 				continue;
 			}

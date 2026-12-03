@@ -4,6 +4,7 @@
 #include <Events.h>
 #include <Files.h>
 #include <MacWindows.h>
+#include "modal.h"
 
 /* AirBeige's one window. It shows what the application gives it, either
    asking for the AirPort Express key (a drop well, Choose File…, and why the
@@ -46,7 +47,7 @@ void ab_window_set_view(const ab_view *view);
 int ab_window_is(WindowRef w);
 void ab_window_update(void);
 void ab_window_activate(int active);
-void ab_window_click(const EventRecord *e);
+void ab_window_click(const EventRecord *e, ab_modal_events events);
 
 /* The close box and File › Close Window hide the window; Window › AirBeige
    Status shows it again, in front. */
@@ -54,8 +55,9 @@ void ab_window_hide(void);
 void ab_window_show(void);
 int ab_window_visible(void);
 
-/* Shows the Open dialog and gives the chosen file to the handler. */
-void ab_window_choose_file(void);
+/* Shows the Open dialog and gives the chosen file to the handler. Events
+   the dialog leaves to the application go to events. */
+void ab_window_choose_file(ab_modal_events events);
 
 /* Whether the user has the Details triangle open (it toggles on a click). */
 int ab_window_details_open(void);

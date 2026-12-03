@@ -141,21 +141,21 @@ DialogRef ab_acknowledgements_create(void)
 	return dialog;
 }
 
-static void Run(DialogRef dialog, int about)
+static void Run(DialogRef dialog, int about, ab_modal_events events)
 {
 	DialogItemIndex item = 0;
 	if (!dialog) return;
 	while (item != kOK) {
-		ModalDialog(NULL, &item);
+		ab_modal_dialog(events, &item);
 		if (about && item == kAcknowledgements) {
 			DialogRef licences = ab_acknowledgements_create();
-			Run(licences, 0);
+			Run(licences, 0, events);
 		}
 	}
 	DisposeDialog(dialog);
 }
 
-void ab_about_run(void)
+void ab_about_run(ab_modal_events events)
 {
-	Run(ab_about_create(), 1);
+	Run(ab_about_create(), 1, events);
 }

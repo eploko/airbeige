@@ -18,6 +18,7 @@
 #include "airport_key.h"
 #include "bonjour.h"
 #include "log.h"
+#include "modal.h"
 #include "netinfo.h"
 #include "playback.h"
 #include "prefs.h"
@@ -48,6 +49,7 @@ static int gNetwork;           /* an address and hardware address were found */
 static int gRunning;           /* RTP, RTSP and Bonjour are up */
 static uint8_t gIpv4[4], gMac[6];
 static unsigned long gLastNetworkTry;
+static unsigned long gLastView;  /* when the window last showed the state */
 static OSErr gPrefsErr;
 static char gKeyMessage[256];
 static int gDetailsOpen;
@@ -113,16 +115,9 @@ static void CName(const unsigned char *p, char *out, size_t cap)
 	out[n] = 0;
 }
 
-static void Caution(const char *message)
-{
-	Str255 text;
-	SInt16 item;
-	ab_pstring(message, text);
-	StandardAlert(kAlertCautionAlert, text, NULL, NULL, &item);
-}
-
 static void StartServices(void);
 static void RefreshView(void);
+static void ModalEvents(const EventRecord *e);
 
 /* A file dropped on the window or chosen with Choose File…: keep it if it
    holds the AirPort Express key, otherwise say why not. */
@@ -175,7 +170,7 @@ static void KeyFile(const FSSpec *file)
 		snprintf(number, sizeof(number), "%d", err);
 		ab_string(kStrErrSave, NULL, number, message, sizeof(message));
 		ab_log("Key: could not store it in the preferences (%d)", err);
-		Caution(message);
+		ab_modal_alert(kAlertCautionAlert, message, "", ModalEvents);
 	} else {
 		ab_log("Key: stored in the preferences");
 	}
@@ -371,6 +366,34 @@ static void RefreshView(void)
 	ab_window_set_view(&view);
 }
 
+/* The receiver's work between events. The main loop runs it, and so does
+   every dialog's loop, so answering senders, keeping time and asking for lost
+   audio never wait for a dialog to close. */
+static void Idle(void)
+{
+	if (!gNetwork && TickCount() - gLastNetworkTry > 5 * 60) {
+		FindNetwork();
+		StartServices();
+	}
+	if (gRunning) {
+		ab_bonjour_idle(gMac, RTSP_PORT);
+		ab_rtsp_server_idle();
+		ab_rtp_idle();
+	}
+	if (TickCount() - gLastView >= 30) {
+		gLastView = TickCount();
+		RefreshView();
+	}
+}
+
+/* What a dialog's loop leaves to AirBeige: idle time, and its window's
+   updates, which nothing else would draw while the dialog is open. */
+static void ModalEvents(const EventRecord *e)
+{
+	if (e->what == nullEvent) Idle();
+	else if (e->what == updateEvt && ab_window_is((WindowRef)e->message)) ab_window_update();
+}
+
 static void SavePosition(void)
 {
 	ab_settings settings;
@@ -417,19 +440,19 @@ static void DoMenuCommand(long choice)
 	Str255 name;
 	switch (menu) {
 	case kAppleMenu:
-		if (item == kAboutItem) ab_about_run();
+		if (item == kAboutItem) ab_about_run(ModalEvents);
 		else {
 			GetMenuItemText(GetMenuHandle(kAppleMenu), item, name);
 			OpenDeskAcc(name);
 		}
 		break;
 	case kFileMenu:
-		if (item == kOpenKeyItem) ab_window_choose_file();
+		if (item == kOpenKeyItem) ab_window_choose_file(ModalEvents);
 		else if (item == kCloseItem) ab_window_hide();
 		else if (item == kQuitItem) gQuit = 1;
 		break;
 	case kEditMenu:
-		if (item == kPrefsItem && ab_prefs_window_run()) ApplyLog();
+		if (item == kPrefsItem && ab_prefs_window_run(ModalEvents)) ApplyLog();
 		break;
 	case kWindowMenu:
 		if (item == kStatusItem) ab_window_show();
@@ -460,7 +483,7 @@ static void MouseDown(const EventRecord *e)
 	case inContent:
 		if (w != FrontWindow()) SelectWindow(w);
 		else if (ab_window_is(w)) {
-			ab_window_click(e);
+			ab_window_click(e, ModalEvents);
 			if (ab_window_details_open() != gDetailsOpen) {
 				ab_settings settings;
 				gDetailsOpen = ab_window_details_open();
@@ -541,7 +564,6 @@ int main(void)
 	ab_settings settings;
 	ab_view view;
 	EventRecord e;
-	unsigned long last_view = 0;
 #if AIRBEIGE_RUN_SECONDS
 	unsigned long start;
 #endif
@@ -577,19 +599,7 @@ int main(void)
 #if AIRBEIGE_RUN_SECONDS
 		if (TickCount() - start >= AIRBEIGE_RUN_SECONDS * 60UL) break;
 #endif
-		if (!gNetwork && TickCount() - gLastNetworkTry > 5 * 60) {
-			FindNetwork();
-			StartServices();
-		}
-		if (gRunning) {
-			ab_bonjour_idle(gMac, RTSP_PORT);
-			ab_rtsp_server_idle();
-			ab_rtp_idle();
-		}
-		if (TickCount() - last_view >= 30) {
-			last_view = TickCount();
-			RefreshView();
-		}
+		Idle();
 	}
 	ab_log("Quitting");
 	SavePosition();
