@@ -18,16 +18,16 @@
 #define AB_COMPILER_BARRIER() __asm__ __volatile__("" ::: "memory")
 
 typedef struct {
-	uint8_t data[AB_QUEUE_BYTES];
-	uint16_t len;
-	int64_t local_us;
+    uint8_t data[AB_QUEUE_BYTES];
+    uint16_t len;
+    int64_t local_us;
 } ab_queued_packet;
 
 typedef struct {
-	ab_queued_packet slots[AB_QUEUE_SLOTS];
-	volatile uint32_t written;
-	volatile uint32_t read;
-	volatile uint32_t dropped; /* full queue or oversized packet */
+    ab_queued_packet slots[AB_QUEUE_SLOTS];
+    volatile uint32_t written;
+    volatile uint32_t read;
+    volatile uint32_t dropped; /* full queue or oversized packet */
 } ab_packet_queue;
 
 void ab_queue_init(ab_packet_queue *q);

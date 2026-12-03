@@ -5,29 +5,29 @@
 
 /* AirBeige's wording: the 'STR#' 128 list in ui.r, in Mac Roman. */
 enum {
-	kStrFirstIntro = 1, kStrFirstDrop, kStrFirstHint, kStrFirstButton,
-	kStrErrNotPem, kStrErrWrongKey, kStrErrRead, kStrErrSave,
-	kStrStarting, kStrReady, kStrConnected, kStrPlaying, kStrNoNetwork,
-	kStrTitleMain, kStrTitlePrefs,
-	kStrAboutTag, kStrAboutCopyright,
-	kStrPrefsLog, kStrPrefsChoose, kStrPrefsDefaultName, kStrPrefsSavePrompt,
-	kStrVolume, kStrDetails, kStrAddress, kStrPackets, kStrPacketsLate, kStrPacketsLost,
-	kStrTiming, kStrTimingWithin, kStrPlayingFor, kStrMinutes, kStrDecoding, kStrDecodingTime,
-	kStrSender, kStrAirPlayVersion,
-	kStrVersion, kStrCreditCode, kStrCreditDesign, kStrCreditDesignBy, kStrLicence,
-	kStrErrNotPemHint, kStrErrTryAnother, kStrErrSaveHint,
-	kStrPrefsDelay, kStrPrefsMs,
-	kStrPrefsMeasure, kStrTitleMeasure,
-	kStrMeasureIntro, kStrMeasureCable, kStrMeasureLoud, kStrMeasureListen, kStrMeasureButton,
-	kStrMeasuring, kStrMeasureTimeLeft, kStrMeasureStop,
-	kStrMeasureResult, kStrMeasureHeard, kStrMeasureRough, kStrMeasureUse, kStrMeasureAgain,
-	kStrMeasureNotHeard, kStrMeasureNotHeardHint, kStrMeasureNoInput, kStrMeasureTypeIt, kStrMeasureNoFormat,
-	kStrMeasureNoMemory, kStrMeasureNoMemoryHint, kStrMeasureFailed, kStrMeasureFailedHint, kStrOK
+    kStrFirstIntro = 1, kStrFirstDrop, kStrFirstHint, kStrFirstButton,
+    kStrErrNotPem, kStrErrWrongKey, kStrErrRead, kStrErrSave,
+    kStrStarting, kStrReady, kStrConnected, kStrPlaying, kStrNoNetwork,
+    kStrTitleMain, kStrTitlePrefs,
+    kStrAboutTag, kStrAboutCopyright,
+    kStrPrefsLog, kStrPrefsChoose, kStrPrefsDefaultName, kStrPrefsSavePrompt,
+    kStrVolume, kStrDetails, kStrAddress, kStrPackets, kStrPacketsLate, kStrPacketsLost,
+    kStrTiming, kStrTimingWithin, kStrPlayingFor, kStrMinutes, kStrDecoding, kStrDecodingTime,
+    kStrSender, kStrAirPlayVersion,
+    kStrVersion, kStrCreditCode, kStrCreditDesign, kStrCreditDesignBy, kStrLicence,
+    kStrErrNotPemHint, kStrErrTryAnother, kStrErrSaveHint,
+    kStrPrefsDelay, kStrPrefsMs,
+    kStrPrefsMeasure, kStrTitleMeasure,
+    kStrMeasureIntro, kStrMeasureCable, kStrMeasureLoud, kStrMeasureListen, kStrMeasureButton,
+    kStrMeasuring, kStrMeasureTimeLeft, kStrMeasureStop,
+    kStrMeasureResult, kStrMeasureHeard, kStrMeasureRough, kStrMeasureUse, kStrMeasureAgain,
+    kStrMeasureNotHeard, kStrMeasureNotHeardHint, kStrMeasureNoInput, kStrMeasureTypeIt, kStrMeasureNoFormat,
+    kStrMeasureNoMemory, kStrMeasureNoMemoryHint, kStrMeasureFailed, kStrMeasureFailedHint, kStrOK
 };
 
 /* The window's balloons: the 'STR#' 129 list in ui.r. */
 enum {
-	kHelpDrop = 1, kHelpChoose, kHelpStatus, kHelpVolume, kHelpDetailsShow, kHelpDetailsHide, kHelpDetails
+    kHelpDrop = 1, kHelpChoose, kHelpStatus, kHelpVolume, kHelpDetailsShow, kHelpDetailsHide, kHelpDetails
 };
 
 /* The string at index, with each ^0 and ^1 replaced by arg0 and arg1 (which

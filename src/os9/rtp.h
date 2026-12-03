@@ -17,7 +17,7 @@ int ab_rtp_open(const ab_ports *ports);
 
 /* Starts a session with a sender (IPv4 address in network byte order). */
 void ab_rtp_start(const uint8_t sender_ipv4[4], uint16_t sender_control_port,
-	uint16_t sender_timing_port, const ab_stream *stream);
+    uint16_t sender_timing_port, const ab_stream *stream);
 
 /* FLUSH (pause, seek): forgets buffered audio and resend state, keeping the
    clock, timeline and key, as shairport-sync does. Task time. */
@@ -32,15 +32,15 @@ void ab_rtp_idle(void);
 
 /* What the receiver has seen in the current session. */
 typedef struct {
-	uint32_t audio_packets, audio_gaps, audio_other;
-	uint32_t syncs, timing_replies;
-	int clock_valid;
-	int clock_samples;
-	int32_t drift_ppb;
-	uint32_t latency;
-	uint32_t decoded, decode_errors, refused;
-	uint32_t decode_us_max, decode_us_average;
-	uint32_t retransmits, resend_requests, resend_given_up;
+    uint32_t audio_packets, audio_gaps, audio_other;
+    uint32_t syncs, timing_replies;
+    int clock_valid;
+    int clock_samples;
+    int32_t drift_ppb;
+    uint32_t latency;
+    uint32_t decoded, decode_errors, refused;
+    uint32_t decode_us_max, decode_us_average;
+    uint32_t retransmits, resend_requests, resend_given_up;
 } ab_rtp_stats;
 
 void ab_rtp_get_stats(ab_rtp_stats *stats);
@@ -48,8 +48,8 @@ void ab_rtp_get_stats(ab_rtp_stats *stats);
 /* What playback needs to know when a frame is due: copied to interrupt time
    as a whole. */
 typedef struct {
-	ab_clock_estimate clock;
-	ab_timeline timeline;
+    ab_clock_estimate clock;
+    ab_timeline timeline;
 } ab_schedule;
 
 /* Any context: the latest schedule, published by the event loop as two copies

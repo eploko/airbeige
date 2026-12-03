@@ -11,7 +11,7 @@ mDNSexport void mDNSPlatformSourceAddrForDest(mDNSAddr *const src, const mDNSAdd
 { (void)dst; src->type = mDNSAddrType_None; }
 
 mDNSexport void mDNSPlatformSetDNSConfig(mDNS *const m, mDNSBool setservers, mDNSBool setsearch,
-	domainname *const fqdn, DNameListElem **RegDomains, DNameListElem **BrowseDomains)
+    domainname *const fqdn, DNameListElem **RegDomains, DNameListElem **BrowseDomains)
 { (void)m; (void)setservers; (void)setsearch; (void)fqdn; (void)RegDomains; (void)BrowseDomains; }
 
 mDNSexport mStatus mDNSPlatformGetPrimaryInterface(mDNS *const m, mDNSAddr *v4, mDNSAddr *v6, mDNSAddr *router)

@@ -13,10 +13,10 @@
    opened as a resource file is replaced with an empty one. Task time only. */
 
 typedef struct {
-	int log_enabled;
-	int details_open;
-	short window_top, window_left;   /* 0, 0: not placed yet */
-	short output_delay_ms;           /* 0..AB_PREFS_MAX_OUTPUT_DELAY_MS */
+    int log_enabled;
+    int details_open;
+    short window_top, window_left;   /* 0, 0: not placed yet */
+    short output_delay_ms;           /* 0..AB_PREFS_MAX_OUTPUT_DELAY_MS */
 } ab_settings;
 
 #define AB_PREFS_MAX_OUTPUT_DELAY_MS 999

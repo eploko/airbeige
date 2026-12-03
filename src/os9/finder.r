@@ -7,27 +7,27 @@
 #include "MacTypes.r"
 
 data 'ABge' (0, "Owner resource") {
-	$"00"
+    $"00"
 };
 
 resource 'BNDL' (128) {
-	'ABge',
-	0,
-	{
-		'ICN#', { 0, 128 },
-		'FREF', { 0, 128 }
-	}
+    'ABge',
+    0,
+    {
+        'ICN#', { 0, 128 },
+        'FREF', { 0, 128 }
+    }
 };
 
 resource 'FREF' (128) {
-	'APPL',
-	0,
-	""
+    'APPL',
+    0,
+    ""
 };
 
 resource 'vers' (1) {
-	0x01, 0x00, release, 0x00,
-	0,
-	"1.0",
-	"1.0, AirPlay capability for beige boxes"
+    0x01, 0x00, release, 0x00,
+    0,
+    "1.0",
+    "1.0, AirPlay capability for beige boxes"
 };

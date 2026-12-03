@@ -24,26 +24,26 @@
 #define AB_CLOCK_MAX_DRIFT_PPB 1000000    /* 1000 ppm: anything more is a bad fit */
 
 typedef struct {
-	int64_t local_us;
-	int64_t offset_us;     /* remote - local */
-	int64_t dispersion_us; /* grows as the sample ages */
+    int64_t local_us;
+    int64_t offset_us;     /* remote - local */
+    int64_t dispersion_us; /* grows as the sample ages */
 } ab_clock_sample;
 
 /* The estimate the model publishes: offset(local) = anchor_offset_us
    + drift_ppb * (local - anchor_local_us) / 1e9. Small and self-contained, so
    it can be copied to interrupt time as a whole. */
 typedef struct {
-	int valid;
-	int64_t anchor_local_us;
-	int64_t anchor_offset_us;
-	int32_t drift_ppb;
+    int valid;
+    int64_t anchor_local_us;
+    int64_t anchor_offset_us;
+    int32_t drift_ppb;
 } ab_clock_estimate;
 
 typedef struct {
-	ab_clock_sample samples[AB_CLOCK_HISTORY];
-	int count;
-	int next;
-	ab_clock_estimate estimate;
+    ab_clock_sample samples[AB_CLOCK_HISTORY];
+    int count;
+    int next;
+    ab_clock_estimate estimate;
 } ab_clock;
 
 /* NTP 32.32 fixed point (seconds since 1900) to microseconds. */
@@ -55,7 +55,7 @@ void ab_clock_init(ab_clock *clock);
    arrived, and the sender's receive and transmit times from the reply (NTP).
    Returns 1 if the sample was used, 0 if it was discarded. */
 int ab_clock_add_exchange(ab_clock *clock, int64_t local_sent_us, int64_t local_received_us,
-	uint64_t remote_received_ntp, uint64_t remote_sent_ntp);
+    uint64_t remote_received_ntp, uint64_t remote_sent_ntp);
 
 /* Timing port packets (shairport-sync rtp.c:582-650, 767-807). The receiver
    asks; the sender answers with when it received the request and when it sent
@@ -67,7 +67,7 @@ void ab_timing_request(uint8_t out[AB_TIMING_PACKET_BYTES]);
 
 /* Reads a reply (packet[1] == 0xD3, 32 bytes). Returns 1 if it is one. */
 int ab_timing_reply(const uint8_t *packet, size_t len, uint64_t *remote_received_ntp,
-	uint64_t *remote_sent_ntp);
+    uint64_t *remote_sent_ntp);
 
 /* Conversions using an estimate. Only meaningful once it is valid. */
 int64_t ab_clock_local_to_remote(const ab_clock_estimate *estimate, int64_t local_us);

@@ -23,19 +23,19 @@
    and a timeline. Start and stop at task time. */
 
 typedef struct {
-	uint32_t buffers;           /* buffers filled */
-	uint32_t audio_frames;      /* frames taken from real packets */
-	uint32_t silent_frames;     /* frames of silence while playing (missing packets) */
-	uint32_t waiting_buffers;   /* silent buffers before a clock and timeline existed */
-	uint32_t dropped_frames;    /* drift: frames skipped (we were late) */
-	uint32_t repeated_frames;   /* drift: frames repeated (we were early) */
-	uint32_t resyncs;           /* jumps after consistent errors over 50 ms */
-	int32_t last_lateness_us;
-	int32_t lateness_min_us, lateness_max_us; /* raw, since the last ab_playback_reset_range */
-	int32_t centred_min_us, centred_max_us;   /* the drift module's smoothed error, same period */
-	uint32_t spikes;                          /* buffers with raw lateness beyond 3 ms, same period */
-	int32_t queue_error;        /* first error queueing a buffer at interrupt time, if any */
-	int32_t restart_jump_frames; /* the last restart: frames skipped (negative: replayed) */
+    uint32_t buffers;           /* buffers filled */
+    uint32_t audio_frames;      /* frames taken from real packets */
+    uint32_t silent_frames;     /* frames of silence while playing (missing packets) */
+    uint32_t waiting_buffers;   /* silent buffers before a clock and timeline existed */
+    uint32_t dropped_frames;    /* drift: frames skipped (we were late) */
+    uint32_t repeated_frames;   /* drift: frames repeated (we were early) */
+    uint32_t resyncs;           /* jumps after consistent errors over 50 ms */
+    int32_t last_lateness_us;
+    int32_t lateness_min_us, lateness_max_us; /* raw, since the last ab_playback_reset_range */
+    int32_t centred_min_us, centred_max_us;   /* the drift module's smoothed error, same period */
+    uint32_t spikes;                          /* buffers with raw lateness beyond 3 ms, same period */
+    int32_t queue_error;        /* first error queueing a buffer at interrupt time, if any */
+    int32_t restart_jump_frames; /* the last restart: frames skipped (negative: replayed) */
 } ab_playback_stats;
 
 int ab_playback_start(void);

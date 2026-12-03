@@ -15,21 +15,21 @@
 #define AB_RING_EMPTY 0xFFFFFFFFu /* slot marker: holds no packet */
 
 typedef struct {
-	int16_t *pcm;            /* slots * frames_per_packet * channels samples */
-	volatile uint32_t *slot_rtp;
-	uint32_t slots;
-	uint32_t frames_per_packet;
-	uint32_t channels;
-	volatile int has_base;
-	volatile uint32_t base_rtp;
-	volatile uint32_t read_rtp; /* the reader's position: older packets are refused */
-	volatile uint32_t refused;  /* packets off the grid, too old or too far ahead */
+    int16_t *pcm;            /* slots * frames_per_packet * channels samples */
+    volatile uint32_t *slot_rtp;
+    uint32_t slots;
+    uint32_t frames_per_packet;
+    uint32_t channels;
+    volatile int has_base;
+    volatile uint32_t base_rtp;
+    volatile uint32_t read_rtp; /* the reader's position: older packets are refused */
+    volatile uint32_t refused;  /* packets off the grid, too old or too far ahead */
 } ab_ring;
 
 /* storage needs slots * frames_per_packet * channels samples; slot_rtp needs
    slots entries. */
 void ab_ring_init(ab_ring *ring, int16_t *storage, volatile uint32_t *slot_rtp,
-	uint32_t slots, uint32_t frames_per_packet, uint32_t channels);
+    uint32_t slots, uint32_t frames_per_packet, uint32_t channels);
 
 /* Forgets everything; the next packet sets a new grid (after FLUSH). */
 void ab_ring_reset(ab_ring *ring);

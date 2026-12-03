@@ -9,32 +9,32 @@
    every string is a span into the caller's buffer, and nothing allocates. */
 
 typedef struct {
-	const char *ptr;
-	size_t len;
+    const char *ptr;
+    size_t len;
 } ab_span;
 
 typedef enum {
-	AB_RTSP_OTHER = 0,
-	AB_RTSP_OPTIONS,
-	AB_RTSP_ANNOUNCE,
-	AB_RTSP_SETUP,
-	AB_RTSP_RECORD,
-	AB_RTSP_SET_PARAMETER,
-	AB_RTSP_GET_PARAMETER,
-	AB_RTSP_FLUSH,
-	AB_RTSP_TEARDOWN
+    AB_RTSP_OTHER = 0,
+    AB_RTSP_OPTIONS,
+    AB_RTSP_ANNOUNCE,
+    AB_RTSP_SETUP,
+    AB_RTSP_RECORD,
+    AB_RTSP_SET_PARAMETER,
+    AB_RTSP_GET_PARAMETER,
+    AB_RTSP_FLUSH,
+    AB_RTSP_TEARDOWN
 } ab_rtsp_method;
 
 #define AB_RTSP_MAX_HEADERS 16 /* as shairport-sync; further headers are ignored */
 
 typedef struct {
-	ab_rtsp_method method;
-	ab_span method_name;
-	ab_span uri;
-	ab_span names[AB_RTSP_MAX_HEADERS];
-	ab_span values[AB_RTSP_MAX_HEADERS];
-	int header_count;
-	ab_span body;
+    ab_rtsp_method method;
+    ab_span method_name;
+    ab_span uri;
+    ab_span names[AB_RTSP_MAX_HEADERS];
+    ab_span values[AB_RTSP_MAX_HEADERS];
+    int header_count;
+    ab_span body;
 } ab_rtsp_request;
 
 /* Framing for a TCP byte stream. Returns the length of the first complete
@@ -61,14 +61,14 @@ int ab_rtsp_uint_param(ab_span list, const char *key, uint32_t *out);
    Server, the method's headers, then Content-Length (always, even 0) and the
    body. All lines end in CRLF. */
 typedef struct {
-	char *buf;
-	size_t cap;
-	size_t len;
-	int overflow;
+    char *buf;
+    size_t cap;
+    size_t len;
+    int overflow;
 } ab_rtsp_response;
 
 void ab_rtsp_response_begin(ab_rtsp_response *resp, char *buf, size_t cap, int code,
-	const ab_rtsp_request *req, const char *apple_response);
+    const ab_rtsp_request *req, const char *apple_response);
 void ab_rtsp_response_header(ab_rtsp_response *resp, const char *name, const char *value);
 /* Returns the total length, or 0 if anything overflowed the buffer. */
 size_t ab_rtsp_response_finish(ab_rtsp_response *resp, const char *body, size_t body_len);

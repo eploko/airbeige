@@ -15,19 +15,19 @@
 #define AB_DRIFT_RESYNC_US 50000
 
 typedef enum {
-	AB_DRIFT_NONE = 0,
-	AB_DRIFT_DROP_FRAME,   /* late by more than the tolerance: play one frame fewer */
-	AB_DRIFT_INSERT_FRAME, /* early by more than the tolerance: play one frame more */
-	AB_DRIFT_SKIP_AHEAD,   /* consistently over 50 ms late: discard audio to catch up */
-	AB_DRIFT_WAIT          /* consistently over 50 ms early: restart with silence */
+    AB_DRIFT_NONE = 0,
+    AB_DRIFT_DROP_FRAME,   /* late by more than the tolerance: play one frame fewer */
+    AB_DRIFT_INSERT_FRAME, /* early by more than the tolerance: play one frame more */
+    AB_DRIFT_SKIP_AHEAD,   /* consistently over 50 ms late: discard audio to catch up */
+    AB_DRIFT_WAIT          /* consistently over 50 ms early: restart with silence */
 } ab_drift_action;
 
 typedef struct {
-	int32_t errors_us[AB_DRIFT_HISTORY];
-	int count;
-	int next;
-	uint32_t frames_played;
-	int32_t centred_us; /* the smoothed error the last decision used */
+    int32_t errors_us[AB_DRIFT_HISTORY];
+    int count;
+    int next;
+    uint32_t frames_played;
+    int32_t centred_us; /* the smoothed error the last decision used */
 } ab_drift;
 
 void ab_drift_init(ab_drift *drift);

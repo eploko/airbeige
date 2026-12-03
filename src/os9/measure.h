@@ -33,29 +33,29 @@
 #define AB_MEASURE_MAX_CLICKS 40
 
 typedef struct {
-	int count;
-	short selected;  /* the input selected now, 1-based; 0 if unknown */
-	short line;      /* the first whose name contains "line", 1-based; 0 if none */
-	char names[AB_MEASURE_MAX_SOURCES][64];
+    int count;
+    short selected;  /* the input selected now, 1-based; 0 if unknown */
+    short line;      /* the first whose name contains "line", 1-based; 0 if none */
+    char names[AB_MEASURE_MAX_SOURCES][64];
 } ab_measure_sources;
 
 typedef enum {
-	AB_MEASURE_OK,
-	AB_MEASURE_STOPPED,     /* the progress function asked to stop */
-	AB_MEASURE_NO_INPUT,    /* no sound input device */
-	AB_MEASURE_NO_FORMAT,   /* the input cannot record 44100 Hz 16-bit uncompressed */
-	AB_MEASURE_NO_MEMORY,   /* no room for the recording */
-	AB_MEASURE_NOT_HEARD,   /* fewer than half the clicks (or three) found */
-	AB_MEASURE_FAILED       /* the Sound Manager refused; err says why */
+    AB_MEASURE_OK,
+    AB_MEASURE_STOPPED,     /* the progress function asked to stop */
+    AB_MEASURE_NO_INPUT,    /* no sound input device */
+    AB_MEASURE_NO_FORMAT,   /* the input cannot record 44100 Hz 16-bit uncompressed */
+    AB_MEASURE_NO_MEMORY,   /* no room for the recording */
+    AB_MEASURE_NOT_HEARD,   /* fewer than half the clicks (or three) found */
+    AB_MEASURE_FAILED       /* the Sound Manager refused; err says why */
 } ab_measure_status;
 
 typedef struct {
-	ab_measure_status status;
-	short err;                /* the Toolbox error behind AB_MEASURE_FAILED */
-	int clicks;               /* clicks played */
-	int heard;                /* clicks found in the recording */
-	int32_t delay_us;         /* the median: the output delay */
-	int32_t min_us, max_us;   /* the spread of the clicks found */
+    ab_measure_status status;
+    short err;                /* the Toolbox error behind AB_MEASURE_FAILED */
+    int clicks;               /* clicks played */
+    int heard;                /* clicks found in the recording */
+    int32_t delay_us;         /* the median: the output delay */
+    int32_t min_us, max_us;   /* the spread of the clicks found */
 } ab_measure_result;
 
 /* Called about ten times a second while recording, with the time recorded

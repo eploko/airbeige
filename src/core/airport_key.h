@@ -12,19 +12,19 @@
 #define AB_KEY_DER_MAX 1400   /* a 2048-bit PKCS#1 key is about 1190 bytes */
 
 typedef enum {
-	AB_KEY_OK = 0,
-	AB_KEY_NOT_PEM,       /* no "BEGIN RSA PRIVATE KEY" block that decodes */
-	AB_KEY_NOT_RSA,       /* the block is not a PKCS#1 RSA-2048 private key */
-	AB_KEY_NOT_AIRPORT,   /* an RSA key, but not the AirPort Express one */
-	AB_KEY_DAMAGED        /* the AirPort Express modulus, but the private parts do not match it */
+    AB_KEY_OK = 0,
+    AB_KEY_NOT_PEM,       /* no "BEGIN RSA PRIVATE KEY" block that decodes */
+    AB_KEY_NOT_RSA,       /* the block is not a PKCS#1 RSA-2048 private key */
+    AB_KEY_NOT_AIRPORT,   /* an RSA key, but not the AirPort Express one */
+    AB_KEY_DAMAGED        /* the AirPort Express modulus, but the private parts do not match it */
 } ab_key_status;
 
 /* The parsed key. BearSSL's structures point into the buffers inside, so
    load it where it will stay and do not copy it. */
 typedef struct {
-	br_rsa_private_key sk;
-	br_rsa_public_key pk;
-	uint8_t n[256], e[4], p[128], q[128], dp[128], dq[128], iq[128];
+    br_rsa_private_key sk;
+    br_rsa_public_key pk;
+    uint8_t n[256], e[4], p[128], q[128], dp[128], dq[128], iq[128];
 } ab_airport_key;
 
 /* Extracts the DER bytes of the first "BEGIN RSA PRIVATE KEY" block in text,

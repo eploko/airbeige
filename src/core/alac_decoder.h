@@ -23,7 +23,7 @@ ab_alac *ab_alac_create(const uint32_t fmtp[12]);
    allocate, so it may run at Open Transport notifier time.
    Returns 1 and sets *frames on success, 0 on a corrupt packet. */
 int ab_alac_decode(ab_alac *decoder, const uint8_t *packet, size_t len,
-	int16_t *pcm, uint32_t max_frames, uint32_t *frames);
+    int16_t *pcm, uint32_t max_frames, uint32_t *frames);
 
 void ab_alac_destroy(ab_alac *decoder);
 

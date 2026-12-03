@@ -20,16 +20,16 @@ typedef enum { AB_LAMP_NONE, AB_LAMP_IDLE, AB_LAMP_PLAYING } ab_lamp;
 #define AB_VIEW_ROWS 6
 
 typedef struct {
-	ab_view_mode mode;
-	char name[64];       /* status: the name senders see */
-	char status[128];    /* status: the status line */
-	ab_lamp lamp;
-	char volume[32];     /* status: "Volume -20 dB", or "" for no volume row */
-	short volume_level;  /* 0..256, the meter */
-	int details_open;    /* the Details triangle */
-	int rows;            /* Details lines, each a label and a value */
-	char label[AB_VIEW_ROWS][24];
-	char value[AB_VIEW_ROWS][48];
+    ab_view_mode mode;
+    char name[64];       /* status: the name senders see */
+    char status[128];    /* status: the status line */
+    ab_lamp lamp;
+    char volume[32];     /* status: "Volume -20 dB", or "" for no volume row */
+    short volume_level;  /* 0..256, the meter */
+    int details_open;    /* the Details triangle */
+    int rows;            /* Details lines, each a label and a value */
+    char label[AB_VIEW_ROWS][24];
+    char value[AB_VIEW_ROWS][48];
 } ab_view;
 
 /* Called with the file the user chose. */

@@ -15,44 +15,44 @@
    Uses RSA: task time on the G4. */
 
 typedef struct {
-	int announced;               /* a stream has been described and its key recovered */
-	ab_codec codec;
-	uint32_t fmtp[AB_FMTP_COUNT];
-	int encrypted;
-	uint8_t aes_key[16];
-	uint8_t aes_iv[16];
-	uint32_t min_latency;
-	uint32_t max_latency;
-	int airplay_version;         /* from the ANNOUNCE User-Agent; 0 if unknown */
+    int announced;               /* a stream has been described and its key recovered */
+    ab_codec codec;
+    uint32_t fmtp[AB_FMTP_COUNT];
+    int encrypted;
+    uint8_t aes_key[16];
+    uint8_t aes_iv[16];
+    uint32_t min_latency;
+    uint32_t max_latency;
+    int airplay_version;         /* from the ANNOUNCE User-Agent; 0 if unknown */
 } ab_stream;
 
 /* The receiver's UDP ports, offered to the sender in the SETUP reply. */
 typedef struct {
-	uint16_t audio;
-	uint16_t control;
-	uint16_t timing;
+    uint16_t audio;
+    uint16_t control;
+    uint16_t timing;
 } ab_ports;
 
 typedef struct {
-	const ab_airport_key *airport; /* signs Apple-Response and recovers stream keys */
-	uint8_t ipv4[4];             /* this receiver's address, as signed in Apple-Response */
-	uint8_t device_id[6];        /* the prefix of its Bonjour name */
-	ab_ports ports;
-	ab_stream stream;
-	/* Set by SETUP: where the sender listens for control and timing packets. */
-	int setup;
-	uint16_t sender_control_port;
-	uint16_t sender_timing_port;
-	int recording;               /* set by RECORD */
-	int volume_set;              /* a SET_PARAMETER volume arrived; the OS layer applies and clears it */
-	int32_t volume_cdb;          /* hundredths of a decibel, as sent */
-	int flush_pending;           /* a FLUSH arrived; the OS layer acts and clears it */
-	uint32_t flush_rtptime;      /* from its RTP-Info, if any */
-	int close_after_reply;       /* set by TEARDOWN */
+    const ab_airport_key *airport; /* signs Apple-Response and recovers stream keys */
+    uint8_t ipv4[4];             /* this receiver's address, as signed in Apple-Response */
+    uint8_t device_id[6];        /* the prefix of its Bonjour name */
+    ab_ports ports;
+    ab_stream stream;
+    /* Set by SETUP: where the sender listens for control and timing packets. */
+    int setup;
+    uint16_t sender_control_port;
+    uint16_t sender_timing_port;
+    int recording;               /* set by RECORD */
+    int volume_set;              /* a SET_PARAMETER volume arrived; the OS layer applies and clears it */
+    int32_t volume_cdb;          /* hundredths of a decibel, as sent */
+    int flush_pending;           /* a FLUSH arrived; the OS layer acts and clears it */
+    uint32_t flush_rtptime;      /* from its RTP-Info, if any */
+    int close_after_reply;       /* set by TEARDOWN */
 } ab_session;
 
 void ab_session_init(ab_session *session, const ab_airport_key *airport, const uint8_t ipv4[4],
-	const uint8_t device_id[6], const ab_ports *ports);
+    const uint8_t device_id[6], const ab_ports *ports);
 
 /* Answers one request into out. Returns the reply length, or 0 if the reply
    did not fit (the caller should then drop the connection). Any request
