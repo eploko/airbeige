@@ -61,7 +61,7 @@ The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 
 **Architecture Invariant:** no user-visible text is written in C. Every word the user sees comes from `ui.r`: menus, dialogs and balloons straight from their resources, the rest through `ab_string`. The C code holds log messages and one name, "Macintosh", the fallback for an empty computer name, which must match the one mDNSResponder advertises. The item numbers in `strings.h`, `menus.h` and each dialog's enum must match `ui.r`.
 
-**Architecture Invariant:** every dialog's loop passes its idle time and update events back to the application (`ab_modal_events`), so the receiver keeps working while a dialog is open, and opens the menu bar on the dialog's terms.
+**Architecture Invariant:** every dialog's loop passes its idle time and update events back to the application (`ab_modal_events`), so the receiver keeps working while a dialog is open, and opens the menu bar on the dialog's terms. The exception is measuring the output delay: `measure.c` then holds the Mac for about ten seconds, and only Stop, Escape and Command-period are read.
 
 **Architecture Invariant:** AirBeige contains no key. The key arrives at run time, is checked, and is kept in the preferences file; only development builds may embed one.
 
