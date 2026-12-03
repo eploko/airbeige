@@ -1,5 +1,5 @@
 # GetCTable(4) and GetCTable(8) on a Power Mac G4 (MDD), Mac OS 9.2.2, 2026-12-02:
-# table, entry value, red, green, blue (16-bit). From a one-off program run via LaunchAPPL.
+# table, entry value, red, green, blue (16-bit), as GetCTable returned them.
 clut 4: 16 entries
 4 0 FFFF FFFF FFFF
 4 0 FC00 F37D 052F
