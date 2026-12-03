@@ -75,7 +75,7 @@ static void TimeCrypto(FILE *out)
     start = NowMs();
     for (i = 0; i < AES_RUNS; i++) ab_audio_cipher_decrypt(&cipher, packet, sizeof(packet));
     total = NowMs() - start;
-    fprintf(out, "AES-128-CBC, %d-byte packet: %.1f us each (packets arrive every 7980 us)\n",
+    fprintf(out, "AES-128-CBC, %d-byte packet: %.1f us each (packets arrive every 7982 us)\n",
         AES_PACKET_BYTES, total * 1000.0 / AES_RUNS);
 }
 
