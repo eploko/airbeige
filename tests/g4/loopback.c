@@ -6,7 +6,7 @@
    like an NTP clock against Microseconds(). It answers timing requests inside
    its notifier, so the exchange is as symmetric as a real one; it sends a sync
    packet every second (latency 77175 + 11025 = 88200 frames, as macOS 27) and
-   audio-shaped packets at 44.1 kHz in 352-frame packets.
+   audio at 44.1 kHz in 352-frame packets.
 
    The audio is real: a one-second loop of a test signal, encoded by Apple's
    ALAC encoder and AES-encrypted as macOS does. The test plays the receiver's
@@ -334,7 +334,7 @@ int main(void)
             Send(gControlOut, kReceiver.control, sync, sizeof(sync));
             next_sync += 1000000;
         }
-        /* Audio-shaped packets at the real rate, caught up each pass. */
+        /* Audio packets at the real rate, caught up each pass. */
         while ((int64_t)audio_sent * FRAMES_PER_PACKET * 1000000 / 44100 < now - gStartLocal) {
             size_t len = BuildAudio(packet, audio_sent);
             if (DROP_EVERY && audio_sent % DROP_EVERY == 7) dropped++;
