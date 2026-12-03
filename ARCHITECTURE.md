@@ -38,7 +38,7 @@ The protocol and the arithmetic, in plain C (and one C++ wrapper), compiled both
 The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 
 - `rtsp_server.c` accepts TCP connections on port 5000, feeds each request to its session, sends the replies, starts and stops streaming, and applies the volume.
-- `rtp.c` owns the three UDP endpoints (audio, control and timing) and their notifiers. The audio notifier decrypts and decodes straight into the ring; the control and timing notifiers only queue packets. `ab_rtp_idle`, called from the event loop, applies the queued packets to the clock and timeline, sends timing and resend requests, and publishes the schedule that playback reads.
+- `rtp.c` owns the three UDP endpoints (audio, control and timing) and their notifiers. The audio notifier decrypts and decodes straight into the ring, and the control notifier does the same for audio the sender resends; otherwise the control and timing notifiers only queue packets (sync packets and timing replies). `ab_rtp_idle`, called from the event loop, applies the queued packets to the clock and timeline, sends timing and resend requests, and publishes the schedule that playback reads.
 - `playback.c` keeps three buffers queued on a Sound Manager channel; its callback fills each with the audio due when it will be heard, counting the output delay from Preferences.
 - `bonjour.c` advertises the `_raop._tcp` service through mDNSResponder; `netinfo.c` finds the address and the hardware address that names the device.
 - `measure.c` measures the output delay by playing clicks into a cable from line out to line in, shaped like `playback.c` so it measures what playback experiences.
