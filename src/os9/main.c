@@ -12,6 +12,7 @@
 #include <Fonts.h>
 #include <Menus.h>
 #include <OpenTransport.h>
+#include <Processes.h>
 #include <TextUtils.h>
 #include <ToolUtils.h>
 #include "about.h"
@@ -51,7 +52,12 @@ static uint8_t gIpv4[4], gMac[6];
 static unsigned long gLastNetworkTry;
 static unsigned long gLastView;  /* when the window last showed the state */
 static OSErr gPrefsErr;
-static char gKeyMessage[256];
+/* An alert waiting to be shown in the main loop, once AirBeige is in front. */
+static struct {
+	int waiting, asked_front;
+	AlertType type;
+	char error[256], explanation[256];
+} gAlert;
 static int gDetailsOpen;
 
 /* What the status window derives over time. */
@@ -119,12 +125,52 @@ static void StartServices(void);
 static void RefreshView(void);
 static void ModalEvents(const EventRecord *e);
 
+/* Queues an alert for the main loop: a file can be dropped on the window
+   while AirBeige is in the background, and an alert waits for the front. */
+static void QueueAlert(AlertType type, const char *error, const char *explanation)
+{
+	gAlert.type = type;
+	snprintf(gAlert.error, sizeof(gAlert.error), "%s", error);
+	snprintf(gAlert.explanation, sizeof(gAlert.explanation), "%s", explanation);
+	gAlert.waiting = 1;
+	gAlert.asked_front = 0;
+}
+
+static int InFront(void)
+{
+	ProcessSerialNumber front, me;
+	Boolean same = false;
+	GetFrontProcess(&front);
+	GetCurrentProcess(&me);
+	SameProcess(&front, &me, &same);
+	return same;
+}
+
+/* Shows the waiting alert. A refused file was dropped on AirBeige's own
+   window, so AirBeige comes to the front for it rather than wait to be
+   brought there; the switch happens at the next event call. */
+static void ShowAlert(void)
+{
+	ProcessSerialNumber me;
+	if (!gAlert.waiting) return;
+	if (!InFront()) {
+		if (!gAlert.asked_front) {
+			GetCurrentProcess(&me);
+			SetFrontProcess(&me);
+			gAlert.asked_front = 1;
+		}
+		return;
+	}
+	gAlert.waiting = 0;
+	ab_modal_alert(gAlert.type, gAlert.error, gAlert.explanation, ModalEvents);
+}
+
 /* A file dropped on the window or chosen with Choose File…: keep it if it
    holds the AirPort Express key, otherwise say why not. */
 static void KeyFile(const FSSpec *file)
 {
 	static char text[16384];
-	char name[64], number[16];
+	char name[64], number[16], error[256], explanation[256];
 	long len = sizeof(text);
 	short ref;
 	OSErr err;
@@ -142,35 +188,36 @@ static void KeyFile(const FSSpec *file)
 	}
 	if (err) {
 		snprintf(number, sizeof(number), "%d", err);
-		ab_string(kStrErrRead, name, number, gKeyMessage, sizeof(gKeyMessage));
+		ab_string(kStrErrRead, name, number, error, sizeof(error));
+		ab_string(kStrErrTryAnother, NULL, NULL, explanation, sizeof(explanation));
 		ab_log("Key: could not read \"%s\" (%d)", name, err);
-		RefreshView();
+		QueueAlert(kAlertStopAlert, error, explanation);
 		return;
 	}
 	status = ab_airport_key_from_pem(&candidate, text, (size_t)len);
 	ab_log("Key: \"%s\" gives status %d", name, (int)status);
 	if (status == AB_KEY_NOT_PEM || status == AB_KEY_NOT_RSA) {
-		ab_string(kStrErrNotPem, name, NULL, gKeyMessage, sizeof(gKeyMessage));
-		RefreshView();
+		ab_string(kStrErrNotPem, name, NULL, error, sizeof(error));
+		ab_string(kStrErrNotPemHint, NULL, NULL, explanation, sizeof(explanation));
+		QueueAlert(kAlertStopAlert, error, explanation);
 		return;
 	}
 	if (status != AB_KEY_OK) {
-		ab_string(kStrErrWrongKey, name, NULL, gKeyMessage, sizeof(gKeyMessage));
-		RefreshView();
+		ab_string(kStrErrWrongKey, name, NULL, error, sizeof(error));
+		ab_string(kStrErrTryAnother, NULL, NULL, explanation, sizeof(explanation));
+		QueueAlert(kAlertStopAlert, error, explanation);
 		return;
 	}
 	/* Load it again in place: the parsed key points into itself. */
 	der_len = ab_pem_to_der(text, (size_t)len, der, sizeof(der));
 	ab_airport_key_from_der(&gKey, der, der_len);
 	gHaveKey = 1;
-	gKeyMessage[0] = 0;
 	err = ab_prefs_set_key(der, der_len);
 	if (err) {
-		char message[256];
 		snprintf(number, sizeof(number), "%d", err);
-		ab_string(kStrErrSave, NULL, number, message, sizeof(message));
+		ab_string(kStrErrSave, NULL, number, error, sizeof(error));
 		ab_log("Key: could not store it in the preferences (%d)", err);
-		ab_modal_alert(kAlertCautionAlert, message, "", ModalEvents);
+		QueueAlert(kAlertCautionAlert, error, "");
 	} else {
 		ab_log("Key: stored in the preferences");
 	}
@@ -289,7 +336,6 @@ static void CurrentView(ab_view *v)
 	v->details_open = gDetailsOpen;
 	if (!gHaveKey) {
 		v->mode = AB_VIEW_KEY;
-		memcpy(v->message, gKeyMessage, sizeof(v->message));
 		return;
 	}
 	v->mode = AB_VIEW_STATUS;
@@ -600,6 +646,12 @@ int main(void)
 		if (TickCount() - start >= AIRBEIGE_RUN_SECONDS * 60UL) break;
 #endif
 		Idle();
+		{
+			/* Outside every dialog: handling a dropped file may show an alert. */
+			FSSpec dropped;
+			if (ab_window_take_drop(&dropped)) KeyFile(&dropped);
+		}
+		ShowAlert();
 	}
 	ab_log("Quitting");
 	SavePosition();

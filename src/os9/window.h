@@ -7,10 +7,10 @@
 #include "modal.h"
 
 /* AirBeige's one window. It shows what the application gives it, either
-   asking for the AirPort Express key (a drop well, Choose File…, and why the
-   last file was refused) or the receiver's status. It knows nothing about
-   AirPlay: a key file dropped on it or chosen goes to the application's
-   handler. Task time only. */
+   asking for the AirPort Express key (a drop well and Choose File…) or the
+   receiver's status. It knows nothing about AirPlay: a key file chosen goes
+   to the application's handler, and one dropped waits for the application
+   to take it. Task time only. */
 
 typedef enum { AB_VIEW_KEY, AB_VIEW_STATUS } ab_view_mode;
 
@@ -20,7 +20,6 @@ typedef enum { AB_LAMP_NONE, AB_LAMP_IDLE, AB_LAMP_PLAYING } ab_lamp;
 
 typedef struct {
 	ab_view_mode mode;
-	char message[256];   /* key: why the last file was refused, or "" */
 	char name[64];       /* status: the name senders see */
 	char status[128];    /* status: the status line */
 	ab_lamp lamp;
@@ -32,7 +31,7 @@ typedef struct {
 	char value[AB_VIEW_ROWS][48];
 } ab_view;
 
-/* Called with the file the user dropped or chose. */
+/* Called with the file the user chose. */
 typedef void (*ab_key_file_handler)(const FSSpec *file);
 
 /* Opens the window at top, left (global coordinates; 0, 0 or off every
@@ -54,6 +53,10 @@ void ab_window_click(const EventRecord *e, ab_modal_events events);
 void ab_window_hide(void);
 void ab_window_show(void);
 int ab_window_visible(void);
+
+/* The file last dropped on the drop well, once: 1 and the file, or 0. It is
+   kept rather than handled during the drop, so the Finder is not held up. */
+int ab_window_take_drop(FSSpec *file);
 
 /* Shows the Open dialog and gives the chosen file to the handler. Events
    the dialog leaves to the application go to events. */

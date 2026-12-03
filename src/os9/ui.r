@@ -61,8 +61,8 @@ resource 'STR#' (128, "Wording") {
 		"a text file starting “BEGIN RSA PRIVATE KEY”";
 		"Choose File…";
 		/* 5-8: when the key file is wrong */
-		"“^0” holds no RSA private key in PEM form. Try another file.";
-		"“^0” holds an RSA key, but not the AirPort Express key. Try another file.";
+		"“^0” holds no RSA private key in PEM form.";
+		"“^0” holds an RSA key, but not the AirPort Express key.";
 		"AirBeige couldn’t read “^0” (error ^1).";
 		"AirBeige couldn’t save the key in its preferences file (error ^1). It will ask for it again next time.";
 		/* 9-13: status line */
@@ -103,7 +103,10 @@ resource 'STR#' (128, "Wording") {
 		"Code by Claude";
 		"Design, direction and testing";
 		"by Andrey Subbotin";
-		"Free software under the MIT licence"
+		"Free software under the MIT licence";
+		/* 42-43: what to do, under the key file alerts */
+		"The AirPort Express key is a text file starting “BEGIN RSA PRIVATE KEY”. Try another file.";
+		"Try another file."
 	}
 };
 

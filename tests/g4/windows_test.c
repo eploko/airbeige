@@ -111,15 +111,20 @@ static void MenusMatch(void)
 
 /* Stands in for the application while a dialog runs its own loop: counts
    the idle time the loop passes on, draws the window when asked, and after
-   30 null events presses Escape. */
+   30 null events captures the front window, if asked to, and presses
+   gKey: Escape for a dialog with Cancel, Return for an alert with only OK. */
+#define KEY_ESCAPE 0x351B  /* key code 0x35, character 0x1B */
+#define KEY_RETURN 0x240D  /* key code 0x24, character 0x0D */
 static int gNulls, gUpdates;
+static long gKey = KEY_ESCAPE;
+static const char *gShot;
 static volatile int gEscaped;
 
 static void Escape(void)
 {
 	if (gEscaped) return;
 	gEscaped = 1;
-	PostEvent(keyDown, 0x351B); /* Escape: key code 0x35, character 0x1B */
+	PostEvent(keyDown, gKey);
 }
 
 static void TestEvents(const EventRecord *e)
@@ -129,7 +134,13 @@ static void TestEvents(const EventRecord *e)
 		gUpdates++;
 		ab_window_update();
 	}
-	if (gNulls >= 30) Escape();
+	if (gNulls >= 30) {
+		if (gShot) {
+			Check(ab_snapshot(gOut, gShot, FrontWindow()), gShot);
+			gShot = NULL;
+		}
+		Escape();
+	}
 }
 
 /* A watchdog presses Escape 10 seconds after a dialog opens, even if the
@@ -220,7 +231,7 @@ int main(void)
 {
 	ab_view view;
 	WindowRef w;
-	short key_height, error_height;
+	short key_height;
 
 	InitGraf(&qd.thePort);
 	InitFonts();
@@ -242,11 +253,21 @@ int main(void)
 	Show("key", w);
 	key_height = Height(w);
 
-	ab_string(kStrErrNotPem, "notes.txt", NULL, view.message, sizeof(view.message));
-	ab_window_set_view(&view);
-	Show("key-refused", w);
-	error_height = Height(w);
-	Check(error_height > key_height, "the window grows to show why a file was refused");
+	{
+		/* A refused file gets a stop alert, as the application words it. */
+		char error[256], explanation[256];
+		ab_string(kStrErrNotPem, "notes.txt", NULL, error, sizeof(error));
+		ab_string(kStrErrNotPemHint, NULL, NULL, explanation, sizeof(explanation));
+		Expect(w);
+		gKey = KEY_RETURN;
+		gShot = "alert-refused";
+		ab_modal_alert(kAlertStopAlert, error, explanation, TestEvents);
+		Done();
+		gKey = KEY_ESCAPE;
+		Check(gNulls >= 30, "idle time reaches the application while an alert is open");
+		Check(gUpdates > 0, "and so does the window's redraw");
+		Check(Height(w) == key_height, "the key window keeps its size");
+	}
 
 	memset(&view, 0, sizeof(view));
 	view.mode = AB_VIEW_STATUS;

@@ -21,7 +21,6 @@
 #define WELL_HEIGHT 104
 #define BUTTON_WIDTH 108
 #define BUTTON_HEIGHT 20
-#define MESSAGE_HEIGHT 50
 #define STATUS_TOP 52        /* below the icon, name and status line */
 #define VOLUME_HEIGHT 34
 #define TRIANGLE_HEIGHT 20
@@ -37,6 +36,8 @@ static ab_key_file_handler gHandler;
 static DragTrackingHandlerUPP gTrackUPP;
 static DragReceiveHandlerUPP gReceiveUPP;
 static int gHilited;
+static int gDropped;     /* a file waits in gDrop */
+static FSSpec gDrop;
 
 static short VolumeTop(void)
 {
@@ -52,7 +53,7 @@ static short Height(const ab_view *v)
 {
 	if (v->mode == AB_VIEW_STATUS)
 		return (short)(TriangleTop(v) + TRIANGLE_HEIGHT + (v->details_open && v->rows ? v->rows * ROW_HEIGHT + 4 : 0) + 10);
-	return WELL_TOP + WELL_HEIGHT + 12 + (v->message[0] ? MESSAGE_HEIGHT + 10 : 0) + BUTTON_HEIGHT + MARGIN;
+	return WELL_TOP + WELL_HEIGHT + 12 + BUTTON_HEIGHT + MARGIN;
 }
 
 static void WellRect(Rect *r)
@@ -139,26 +140,6 @@ static void DrawKey(void)
 	UseThemeFont(kThemeSmallSystemFont, smSystemScript);
 	ab_string(kStrFirstHint, NULL, NULL, s, sizeof(s));
 	Centred(s, WIDTH / 2, WELL_TOP + 84);
-
-	if (gView.message[0]) {
-		short top = WELL_TOP + WELL_HEIGHT + 12;
-		SetRect(&r, MARGIN, top, WIDTH - MARGIN, top + MESSAGE_HEIGHT);
-		Colour(0xFFFF, 0xFFFF, 0xFFFF);
-		PaintRect(&r);
-		Colour(0, 0, 0);
-		FrameRect(&r);
-		UseThemeFont(kThemeEmphasizedSystemFont, smSystemScript);
-		Text("!", MARGIN + 10, top + 17);
-		UseThemeFont(kThemeSystemFont, smSystemScript);
-		{
-			/* TETextBox erases its box in the background colour: white here. */
-			RGBColor saved, white = { 0xFFFF, 0xFFFF, 0xFFFF };
-			GetBackColor(&saved);
-			RGBBackColor(&white);
-			Wrapped(gView.message, MARGIN + 24, top + 5, WIDTH - MARGIN - 8, top + MESSAGE_HEIGHT - 4);
-			RGBBackColor(&saved);
-		}
-	}
 }
 
 static void DrawStatus(void)
@@ -280,8 +261,17 @@ static pascal OSErr Receive(WindowRef w, void *refcon, DragRef drag)
 	if (GetDragItemReferenceNumber(drag, 1, &item) != noErr
 		|| GetFlavorData(drag, item, flavorTypeHFS, &hfs, &size, 0) != noErr)
 		return dragNotAcceptedErr;
-	if (gHandler) gHandler(&hfs.fileSpec);
+	gDrop = hfs.fileSpec;
+	gDropped = 1;
 	return noErr;
+}
+
+int ab_window_take_drop(FSSpec *file)
+{
+	if (!gDropped) return 0;
+	gDropped = 0;
+	*file = gDrop;
+	return 1;
 }
 
 static int OnScreen(short top, short left)
