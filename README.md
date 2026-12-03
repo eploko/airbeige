@@ -77,7 +77,7 @@ LaunchAPPL -e tcp --tcp-address <classic Mac's address> build/os9/tests/g4/AirBe
 | Program | What it checks |
 |---|---|
 | `AirBeigeG4Tests` | The host tests, run on big-endian PowerPC |
-| `AirBeigeG4Bench` | Timings of RSA, AES and ALAC, and the Ethernet hardware address |
+| `AirBeigeG4Bench` | Timings of RSA and AES, and the Ethernet hardware address |
 | `AirBeigeG4Loopback` | The UDP side of a session against a fake sender on the classic Mac's own address |
 | `AirBeigeG4Playback` | The same, played through the Sound Manager (muted) at the deadlines |
 | `AirBeigeG4Loss` | Recovery when one packet in 50 is lost |
