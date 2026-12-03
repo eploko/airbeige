@@ -84,7 +84,7 @@ AirBeige also remembers the last AirPlay volume any sender set while it runs, an
 
 ### Memory
 
-Everything is allocated at start-up, at task time: the playback ring (4 seconds of stereo 16-bit PCM, about 700 KB), the ALAC decoder's state, the RTSP buffers and the Sound Manager buffers. The application's partition is sized accordingly.
+Everything is allocated at task time: at start-up, the playback ring (4 seconds of stereo 16-bit PCM, about 700 KB), the RTSP buffers and the Sound Manager buffers; when a session starts streaming, the ALAC decoder's state. Measuring the output delay records into temporary memory, outside the partition. The application's partition is sized accordingly.
 
 ## Interface
 
