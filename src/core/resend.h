@@ -6,8 +6,8 @@
 /* Asking the sender again for audio packets that did not arrive, after
    shairport-sync 5.6.3 (player.c:1773-1866, rtp.c:1173-1250).
 
-   The audio notifier only records each sequence number it sees (one store,
-   any context). The event loop scans the last AB_RESEND_WINDOW packets for
+   The notifiers only record each sequence number they see, new or resent (a
+   few plain stores, any context). The event loop scans the last AB_RESEND_WINDOW packets for
    holes and asks for each run of missing packets once it has been missing
    100 ms, again every 250 ms, at most three times; after a second it is too
    close to playing and is given up. */
