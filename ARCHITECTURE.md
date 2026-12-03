@@ -6,7 +6,7 @@ This document describes the high-level architecture of AirBeige. If you want to 
 
 AirBeige turns a PowerPC Mac running Mac OS 9 into a classic AirPlay speaker. A modern Mac or an iPhone finds it over Bonjour, opens an RTSP session over TCP, and streams encrypted Apple Lossless audio over UDP, along with sync packets that say when each frame must be heard. AirBeige proves itself with the AirPort Express key, decrypts and decodes each packet as it arrives, and plays the audio through the Sound Manager at the moment the sender asked for, about two seconds after it was sent.
 
-Two things shape everything else. First, the old Mac multitasks cooperatively: the application gets time only when it asks for events, and a held menu or a busy Finder can stop that for seconds. So everything that keeps sound flowing runs at interrupt time, in Open Transport notifiers and the Sound Manager's callback, where code may not allocate memory or call most of the Toolbox. Second, the old Mac is slow and the protocol is old and undocumented, so the protocol logic is kept apart from Mac OS and tested on a modern computer, against byte sequences captured from real senders.
+Two things shape everything else. First, the classic Mac multitasks cooperatively: the application gets time only when it asks for events, and a held menu or a busy Finder can stop that for seconds. So everything that keeps sound flowing runs at interrupt time, in Open Transport notifiers and the Sound Manager's callback, where code may not allocate memory or call most of the Toolbox. Second, the classic Mac is slow and the protocol is old and undocumented, so the protocol logic is kept apart from Mac OS and tested on a modern computer, against byte sequences captured from real senders.
 
 So the code is two layers: a portable core that knows nothing about Mac OS, and a Mac OS 9 application around it.
 
@@ -16,7 +16,7 @@ Pay attention to the **Architecture Invariant** notes: they often describe somet
 
 ### `src/core`
 
-The protocol and the arithmetic, in plain C (and one C++ wrapper), compiled both for the build host and for the old Mac.
+The protocol and the arithmetic, in plain C (and one C++ wrapper), compiled both for the build host and for the classic Mac.
 
 - `rtsp.c` and `sdp.c` parse requests and ANNOUNCE bodies in place, as spans into the caller's buffer.
 - `session.c` decides how the receiver answers each request (`ab_session_handle`), and keeps what the session has learnt in `ab_session`: the stream's format, the AES key, the sender's ports, a volume or FLUSH to act on.
@@ -25,7 +25,7 @@ The protocol and the arithmetic, in plain C (and one C++ wrapper), compiled both
 - `ring.c` holds decoded audio by RTP timestamp; `resend.c` decides which lost packets to ask for again; `queue.c` carries packets from interrupt time to the event loop.
 - `volume.c` maps AirPlay's decibels to the system volume; `alac_decoder.cpp` wraps Apple's decoder.
 
-**Architecture Invariant:** nothing in `src/core` includes a Mac OS header or does any input or output. It is handed bytes and times, and returns replies and decisions. This is what lets every protocol path be tested on the build host, and the same tests run unchanged on the old Mac.
+**Architecture Invariant:** nothing in `src/core` includes a Mac OS header or does any input or output. It is handed bytes and times, and returns replies and decisions. This is what lets every protocol path be tested on the build host, and the same tests run unchanged on the classic Mac.
 
 **Architecture Invariant:** nothing in `src/core` allocates memory, except creating the ALAC decoder, which happens once per session at task time. Parsers work within the caller's buffers, and the ring's storage is the caller's.
 
@@ -45,7 +45,7 @@ The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 
 **Architecture Invariant:** code that runs in a notifier or the Sound Manager callback never allocates, never calls a Toolbox routine that may move memory, and never logs. Everything it needs is allocated at start-up; anything it learns reaches the event loop through a queue or a variable only it writes.
 
-**Architecture Invariant:** there are no locks. Every structure shared between interrupt time and task time has one writer, the ring and the queues included; the schedule that playback reads is double-buffered (`ab_rtp_schedule`), and `AB_COMPILER_BARRIER` orders the writes. The old Mac has one CPU, so ordering is all that is needed.
+**Architecture Invariant:** there are no locks. Every structure shared between interrupt time and task time has one writer, the ring and the queues included; the schedule that playback reads is double-buffered (`ab_rtp_schedule`), and `AB_COMPILER_BARRIER` orders the writes. The classic Mac has one CPU, so ordering is all that is needed.
 
 **Architecture Invariant:** RSA runs only at task time, in the event loop: it needs several kilobytes of stack and about 54 ms per operation on the G4.
 
@@ -69,7 +69,7 @@ The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 
 ### `tests` and `tests/g4`
 
-`tests` holds the host tests, one executable per core module, with vectors captured from real senders (`vectors_macos27.h`). `tests/g4` holds programs that run on the old Mac through Retro68's LaunchAPPL: the host tests on big-endian PowerPC, a fake sender on the Mac's own address (`loopback.c`), the preferences file, the log, every window and dialog drawn on screen and measured (`windows_test.c`), and the output delay with a cable (`latency.c`).
+`tests` holds the host tests, one executable per core module, with vectors captured from real senders (`vectors_macos27.h`). `tests/g4` holds programs that run on the classic Mac through Retro68's LaunchAPPL: the host tests on big-endian PowerPC, a fake sender on the Mac's own address (`loopback.c`), the preferences file, the log, every window and dialog drawn on screen and measured (`windows_test.c`), and the output delay with a cable (`latency.c`).
 
 ### `tools`
 
@@ -89,7 +89,7 @@ Every function belongs to one of three contexts: Open Transport notifiers, the S
 
 ### Time
 
-Three clocks meet in playback, and mixing them up is the commonest mistake. The old Mac's own time is `Microseconds()`, in microseconds; the sender's is NTP time, converted to microseconds by the clock model; and audio is counted in RTP frames, 44,100 per second. `ab_clock` maps the first two, `ab_timeline` maps the second to the third.
+Three clocks meet in playback, and mixing them up is the commonest mistake. The classic Mac's own time is `Microseconds()`, in microseconds; the sender's is NTP time, converted to microseconds by the clock model; and audio is counted in RTP frames, 44,100 per second. `ab_clock` maps the first two, `ab_timeline` maps the second to the third.
 
 ### Memory
 
@@ -101,11 +101,11 @@ The application's partition is fixed (`size.r`). Everything playback and the net
 
 ### Testing
 
-Logic goes in `src/core` so that it can be tested on the host; what only the old Mac can show (timing, the Sound Manager, drawing, the Help Manager) is tested there, through LaunchAPPL. The window tests draw every state and check it by measurement (margins, text fit, balloons), and return the pixels for a look. There is no continuous integration for Mac OS 9; results on hardware are pasted into pull requests.
+Logic goes in `src/core` so that it can be tested on the host; what only the classic Mac can show (timing, the Sound Manager, drawing, the Help Manager) is tested there, through LaunchAPPL. The window tests draw every state and check it by measurement (margins, text fit, balloons), and return the pixels for a look. There is no continuous integration for Mac OS 9; results on hardware are pasted into pull requests.
 
 ### Build
 
-One `CMakeLists.txt` builds `src/core` and either the host tests or, under Retro68, the application and the old Mac's tests. Resources are compiled with Rez from sources the build generates or converts; the release is assembled by `make_release.py` from the application and the acknowledgements document, with the version taken from `finder.r`.
+One `CMakeLists.txt` builds `src/core` and either the host tests or, under Retro68, the application and the classic Mac's tests. Resources are compiled with Rez from sources the build generates or converts; the release is assembled by `make_release.py` from the application and the acknowledgements document, with the version taken from `finder.r`.
 
 ### Wording and the interface
 

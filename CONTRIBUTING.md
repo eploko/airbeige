@@ -72,7 +72,7 @@ The README explains how to build. Before opening a pull request:
 
   The tests that sign and decrypt need the key; without it they are not built, and CMake says which. If you ran without the key, say so.
 
-- **Tests on the old Mac:** if you changed anything under `src/os9`, the resources or the build, run the tests that cover it on a real Mac through LaunchAPPL (the README lists them all). In particular:
+- **Tests on the classic Mac:** if you changed anything under `src/os9`, the resources or the build, run the tests that cover it on a real Mac through LaunchAPPL (the README lists them all). In particular:
   - `AirBeigeG4Tests` for anything in `src/core`: the host tests on big-endian PowerPC (it needs the key);
   - `AirBeigeG4Loopback`, `AirBeigeG4Playback`, `AirBeigeG4Loss` and `AirBeigeG4Stall` for the receiver and playback;
   - `AirBeigeG4Prefs` and `AirBeigeG4Log` for the preferences file and the log;

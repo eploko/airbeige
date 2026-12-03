@@ -2,7 +2,7 @@
 
 AirPlay for beige boxes: a classic AirPlay receiver that runs on Mac OS 9.
 
-AirBeige turns a PowerPC Mac running Mac OS 9 into an AirPlay speaker. It advertises itself over Bonjour, so it appears in a modern Mac's **Sound › Output** and in an iPhone's AirPlay picker under the old Mac's File Sharing name. Nothing needs installing on the sending side.
+AirBeige turns a PowerPC Mac running Mac OS 9 into an AirPlay speaker. It advertises itself over Bonjour, so it appears in a modern Mac's **Sound › Output** and in an iPhone's AirPlay picker under the classic Mac's File Sharing name. Nothing needs installing on the sending side.
 
 ![AirBeige's window on Mac OS 9 while playing: "Media G4", "Playing from 192.0.2.220", the volume at −20 dB, and Details showing the address, packets, timing, playing time, decoding time and the sender's AirPlay version](screenshots/playing-details.png)
 
@@ -12,7 +12,7 @@ More screenshots, of the other windows and dialogs, are in [screenshots/](screen
 
 - Speaks classic AirPlay ("AirPlay 1", the protocol of the 2004 AirPort Express): it answers the sender's RSA challenge, decrypts the AES-encrypted Apple Lossless stream, decodes it and plays it through the Sound Manager at the moment the sender asks for.
 - Keeps time with the sender, correcting clock drift one frame at a time, and counts the sound hardware's own output delay (13 ms on the G4 it was measured on; Preferences sets it, and can measure it), so the sound stays in step with video on the sender.
-- Follows the sender's volume control by setting the old Mac's system volume (AirPlay's 0 dB is full volume). When a session ends, it puts the old Mac's own volume back.
+- Follows the sender's volume control by setting the classic Mac's system volume (AirPlay's 0 dB is full volume). When a session ends, it puts the previous system volume back.
 - Asks the sender to resend lost packets.
 
 Like every classic AirPlay receiver it plays about 2 seconds behind. Senders delay video to match, but sounds that should be instant, such as alerts, arrive late.
@@ -25,7 +25,7 @@ The design, the decisions behind it and the measurements are in [docs/design.md]
 
 ## Requirements
 
-**On the old Mac:**
+**On the classic Mac:**
 
 - A PowerPC Mac with Mac OS 9 (tested on 9.2.2)
 - Open Transport with a TCP/IP connection on the same network as the sender
@@ -45,7 +45,7 @@ Classic AirPlay senders only play to receivers that sign their challenge with th
 python3 tools/extract_shairport_key.py <shairport-sync source dir> airport_express.pem
 ```
 
-AirBeige contains no key: it is given the key at run time and checks it is the AirPort Express one. Building it does not need the key. The tests that sign and decrypt do, passed as `AIRBEIGE_KEY_PEM`; without it they are not built, and CMake says which. `-DAIRBEIGE_EMBED_DEV_KEY=ON` also builds the key into a development AirBeige for testing on the old Mac through LaunchAPPL; never give such a build to anyone. The key ends up as C in the build directory, so keep builds in `build/`, which git ignores.
+AirBeige contains no key: it is given the key at run time and checks it is the AirPort Express one. Building it does not need the key. The tests that sign and decrypt do, passed as `AIRBEIGE_KEY_PEM`; without it they are not built, and CMake says which. `-DAIRBEIGE_EMBED_DEV_KEY=ON` also builds the key into a development AirBeige for testing on the classic Mac through LaunchAPPL; never give such a build to anyone. The key ends up as C in the build directory, so keep builds in `build/`, which git ignores.
 
 ## Building and testing
 
@@ -68,17 +68,17 @@ The application is `build/os9/src/os9/AirBeige.bin` (MacBinary; StuffIt Expander
 
 Two cache variables help testing: `AIRBEIGE_LOG_FILE` makes AirBeige always write its log to that file next to the application (empty by default, when the log follows Preferences), and `AIRBEIGE_RUN_SECONDS` quits after that many seconds (default 0: run until Cmd-Q).
 
-**Tests on the old Mac** run through Retro68's LaunchAPPL, with LaunchAPPLServer running on the old Mac and accepting TCP connections. Results come back in the log. For example:
+**Tests on the classic Mac** run through Retro68's LaunchAPPL, with LaunchAPPLServer running there and accepting TCP connections. Results come back in the log. For example:
 
 ```
-LaunchAPPL -e tcp --tcp-address <old Mac's address> build/os9/tests/g4/AirBeigeG4Tests.bin
+LaunchAPPL -e tcp --tcp-address <classic Mac's address> build/os9/tests/g4/AirBeigeG4Tests.bin
 ```
 
 | Program | What it checks |
 |---|---|
 | `AirBeigeG4Tests` | The host tests, run on big-endian PowerPC |
 | `AirBeigeG4Bench` | Timings of RSA, AES and ALAC, and the Ethernet hardware address |
-| `AirBeigeG4Loopback` | The UDP side of a session against a fake sender on the old Mac's own address |
+| `AirBeigeG4Loopback` | The UDP side of a session against a fake sender on the classic Mac's own address |
 | `AirBeigeG4Playback` | The same, played through the Sound Manager (muted) at the deadlines |
 | `AirBeigeG4Loss` | Recovery when one packet in 50 is lost |
 | `AirBeigeG4Stall` | Playback while the event loop is stalled for 10 seconds |
@@ -86,20 +86,20 @@ LaunchAPPL -e tcp --tcp-address <old Mac's address> build/os9/tests/g4/AirBeigeG
 | `AirBeigeG4Latency` | The sound output delay with line out cabled to line in, directly and through the Measure Output Delay dialog; makes short clicks |
 | `AirBeigeG4Prefs` | The preferences file: key, settings and the log's alias across relaunches, renames and damage |
 | `AirBeigeG4Log` | The log writer: the user's log appended with Mac line ends, test logs emptied |
-| `AirBeigeG4Windows` | Draws every window state and dialog on the old Mac's screen and returns the pixels |
+| `AirBeigeG4Windows` | Draws every window state and dialog on the classic Mac's screen and returns the pixels |
 
-`tools/rtsp_probe.py` replays a recorded macOS session's requests against a running AirBeige and prints the replies. With `--volume` it changes the old Mac's system volume. `tools/snapshots_to_png.py` turns what `AirBeigeG4Windows` returns into PNG files.
+`tools/rtsp_probe.py` replays a recorded macOS session's requests against a running AirBeige and prints the replies. With `--volume` it changes the classic Mac's system volume. `tools/snapshots_to_png.py` turns what `AirBeigeG4Windows` returns into PNG files.
 
 ## Running
 
-Copy `AirBeige-1.0.sit.bin` to the old Mac and drop it on StuffIt Expander, which makes the folder **AirBeige 1.0**. Open AirBeige from it. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the old Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Cmd-Q. **Edit › Preferences…** turns on a log file and chooses where it goes, and sets the sound output delay: type it in milliseconds, or click **Measure…** and follow the steps, with a cable from the sound output port to the sound input port. An amplifier or receiver that processes the sound adds a delay the measurement cannot see; add it by hand.
+Copy `AirBeige-1.0.sit.bin` to the classic Mac and drop it on StuffIt Expander, which makes the folder **AirBeige 1.0**. Open AirBeige from it. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the classic Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Cmd-Q. **Edit › Preferences…** turns on a log file and chooses where it goes, and sets the sound output delay: type it in milliseconds, or click **Measure…** and follow the steps, with a cable from the sound output port to the sound input port. An amplifier or receiver that processes the sound adds a delay the measurement cannot see; add it by hand.
 
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the code is organised, where to find things, and the rules the code keeps.
 - [docs/design.md](docs/design.md): the design, the decisions behind it, the plan and the measurements.
 - [CONTRIBUTING.md](CONTRIBUTING.md): reporting problems, proposing changes, licensing and tests.
-- [screenshots/](screenshots/): the windows and dialogs, as the old Mac draws them.
+- [screenshots/](screenshots/): the windows and dialogs, as the classic Mac draws them.
 
 ## Licence
 

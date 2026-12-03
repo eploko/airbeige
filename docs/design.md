@@ -4,9 +4,9 @@ AirBeige is AirPlay for beige boxes: a classic AirPlay receiver that runs on a P
 
 ## Summary
 
-- The old Mac runs a small application that advertises itself over Bonjour as an AirPlay speaker. It shows up in a modern Mac's Sound › Output and in any iPhone's AirPlay picker, under the old Mac's File Sharing name.
+- The classic Mac runs a small application that advertises itself over Bonjour as an AirPlay speaker. It shows up in a modern Mac's Sound › Output and in any iPhone's AirPlay picker, under the classic Mac's File Sharing name.
 - When a sender picks it, the application speaks classic AirPlay ("AirPlay 1", the protocol of the 2004 AirPort Express): it proves itself with an RSA signature, decrypts the AES-encrypted Apple Lossless stream, decodes it and plays it through the Sound Manager at the time the sender asks for.
-- Volume set on the sender changes the old Mac's system volume.
+- Volume set on the sender changes the classic Mac's system volume.
 - The cost is latency. Classic AirPlay buffers about 2 seconds, which senders compensate for when playing video. Sounds that should be instant, such as alerts, arrive late.
 
 ## Glossary
@@ -28,7 +28,7 @@ AirBeige is AirPlay for beige boxes: a classic AirPlay receiver that runs on a P
 
 | Topic | Decision |
 |---|---|
-| Old Mac | Power Mac G4 "Silver Doors" (Mirrored Drive Doors), Mac OS 9.2.2, Open Transport 2.8.3, Sound Manager 3.7.1, 1 GB RAM, wired Ethernet |
+| Classic Mac | Power Mac G4 "Silver Doors" (Mirrored Drive Doors), Mac OS 9.2.2, Open Transport 2.8.3, Sound Manager 3.7.1, 1 GB RAM, wired Ethernet |
 | Route | A classic AirPlay receiver on the G4, chosen 2026-12-02 over a HAL plug-in on the modern Mac (see "Alternatives considered") |
 | Senders | Any classic AirPlay sender. Verified with macOS 27.2.1 (`AirPlay/1005.13.5`); iPhones expected to work, not yet tested |
 | Use case | Music and video at classic AirPlay's ~2 s latency |
