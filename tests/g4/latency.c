@@ -6,7 +6,7 @@
    1. A measurement stopped after 2 seconds puts back the system volume, the
       input source and playthrough, as the dialog's Stop relies on.
    2. A whole measurement: every click and the delay are logged.
-   3. The dialog: Measure, then Use, gives the same delay to the millisecond,
+   3. The dialog: Measure, then Use, gives the same delay to within a millisecond,
       and senders are turned away (busy) only while it is open.
    4. The dialog: Measure, then Escape 3 seconds in, stops early and leaves
       the dialog open, with the volume and input put back. */
