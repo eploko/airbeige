@@ -1,4 +1,4 @@
-/* AirBeige's menus and wording.
+/* AirBeige's menus, dialogs, wording and Balloon Help.
    Written in UTF-8; the build converts it to Mac Roman escapes
    (tools/rez_macroman.py), so a character Mac Roman lacks stops the build.
    The string indices are named in strings.h; keep the two in step. */

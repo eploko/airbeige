@@ -1,5 +1,5 @@
-# The generated resources AirBeige's interface needs: the wording and menus
-# (ui.r, turned into Mac Roman escapes), the icon family (from icons/) and
+# The generated resources AirBeige's interface needs: the menus, dialogs,
+# wording and Balloon Help (ui.r, turned into Mac Roman escapes), the icon family (from icons/) and
 # the licences, kept inside the application so their notices travel with
 # every copy of it.
 # Each directory that builds an application with them gets its own copies,
