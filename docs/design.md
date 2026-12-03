@@ -45,7 +45,7 @@ Observed with macOS 27.2.1 against shairport-sync, and read from shairport-sync'
 1. **Discovery.** The G4 advertises `XXXXXXXXXXXX@Media G4._raop._tcp` on port 5000 with an IPv4 address only. The 12 hex digits are a stable 6-byte device ID. The TXT record must offer encryption and ALAC (`et=0,1`, `cn=0,1`): macOS refuses to stream to a receiver that offers less.
 2. **OPTIONS.** Sent when the device is picked, and again with an `Apple-Challenge` when playback starts. The G4 answers with `Apple-Response`: an RSA signature over the challenge, the G4's IPv4 address and the 6-byte device ID, zero-padded to 32 bytes.
 3. **ANNOUNCE.** An SDP body naming ALAC (352 frames per packet, 16-bit, stereo, 44.1 kHz), the AES key encrypted with RSA-OAEP (`rsaaeskey`), the AES IV, and the allowed latency range (0.25 s to 2 s).
-4. **SETUP.** The sender gives its control and timing ports. The G4 binds three UDP ports (audio, control, timing) and returns them.
+4. **SETUP.** The sender gives its control and timing ports. The G4 returns its three UDP ports (audio, control, timing), which it binds once at start-up.
 5. **RECORD.** Playback begins. The G4 starts asking the sender for its time on the timing port.
 6. **Streaming.** Audio packets arrive about every 8 ms. Sync packets on the control port tie RTP timestamps to the sender's clock. `SET_PARAMETER` carries volume. `FLUSH` follows pause and seek.
 7. **TEARDOWN.** The sender ends the session.
