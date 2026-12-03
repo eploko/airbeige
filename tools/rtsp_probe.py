@@ -6,9 +6,9 @@ the session recorded in tests/vectors_macos27.h, on one connection, the way a
 sender would. With --session it continues with macOS's SETUP, then RECORD, a
 pause of a few seconds, macOS's FLUSH and TEARDOWN; --volume adds macOS's SET_PARAMETER for
 -20 dB, which changes the receiver's system volume. No audio is sent.
-Retries the connection for up to 30 s while the receiver starts. Behind a
-proxy that accepts connections on the receiver's behalf, retrying cannot
-tell; --wait N first sleeps N seconds instead.
+Retries the connection for up to 30 s while the receiver starts. Where
+something on the way accepts the connection before the receiver itself is
+listening, retrying cannot tell; --wait N first sleeps N seconds instead.
 
 Usage: rtsp_probe.py [--session [--volume]] [--wait N] <host> [port]
 """
