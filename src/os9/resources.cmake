@@ -11,12 +11,14 @@ set(AIRBEIGE_LICENCES
     "AirBeige=${CMAKE_SOURCE_DIR}/LICENSE"
     "BearSSL=${CMAKE_SOURCE_DIR}/third_party/bearssl/LICENSE.txt"
     "Apple Lossless Audio Codec=${CMAKE_SOURCE_DIR}/third_party/alac/LICENSE"
-    "mDNSResponder=${CMAKE_SOURCE_DIR}/third_party/mdnsresponder/LICENSE")
+    "mDNSResponder=${CMAKE_SOURCE_DIR}/third_party/mdnsresponder/LICENSE"
+    "mDNSResponder's MD5 code=${CMAKE_SOURCE_DIR}/third_party/notices/mDNSResponder-MD5.txt")
 set(AIRBEIGE_LICENCE_FILES
     "${CMAKE_SOURCE_DIR}/LICENSE"
     "${CMAKE_SOURCE_DIR}/third_party/bearssl/LICENSE.txt"
     "${CMAKE_SOURCE_DIR}/third_party/alac/LICENSE"
-    "${CMAKE_SOURCE_DIR}/third_party/mdnsresponder/LICENSE")
+    "${CMAKE_SOURCE_DIR}/third_party/mdnsresponder/LICENSE"
+    "${CMAKE_SOURCE_DIR}/third_party/notices/mDNSResponder-MD5.txt")
 
 function(airbeige_ui_resources out_var)
     set(os9 "${CMAKE_SOURCE_DIR}/src/os9")

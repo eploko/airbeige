@@ -968,6 +968,10 @@ int main(void)
             HLock(text);
             Check(Find(*text, GetHandleSize(text), "BearSSL") && Find(*text, GetHandleSize(text), "Apple Lossless Audio Codec")
                 && Find(*text, GetHandleSize(text), "mDNSResponder"), "and include BearSSL's, ALAC's and mDNSResponder's");
+            /* mDNSResponder's MD5 code is in the application, and its OpenSSL
+               and SSLeay licences ask for their notices with every binary. */
+            Check(Find(*text, GetHandleSize(text), "The OpenSSL Project") && Find(*text, GetHandleSize(text), "Eric Young"),
+                "and the OpenSSL and SSLeay notices for mDNSResponder's MD5 code");
             HUnlock(text);
         }
     }

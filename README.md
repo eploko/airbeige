@@ -111,6 +111,6 @@ AirBeige is free software under the MIT licence: see [LICENSE](LICENSE). Its cod
 |---|---|---|
 | [BearSSL](https://bearssl.org/) | RSA, SHA-1 and AES | MIT (`third_party/bearssl/LICENSE.txt`) |
 | [Apple Lossless Audio Codec](https://github.com/macosforge/alac) | Decoding the stream; the encoder is used only by tests | Apache 2.0 (`third_party/alac/LICENSE`) |
-| [mDNSResponder](https://opensource.apple.com/) 170, with its Mac OS 9 layer | Bonjour | Mostly Apache 2.0 (`third_party/mdnsresponder/LICENSE`) |
+| [mDNSResponder](https://opensource.apple.com/) 170, with its Mac OS 9 layer | Bonjour | Mostly Apache 2.0 (`third_party/mdnsresponder/LICENSE`); its MD5 code is under the OpenSSL and SSLeay licences (`third_party/notices/mDNSResponder-MD5.txt`) |
 
 shairport-sync 5.6.3 was the reference for the protocol's details; none of its code is included.

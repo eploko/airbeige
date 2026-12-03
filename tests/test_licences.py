@@ -28,7 +28,8 @@ import macbinary  # noqa: E402
 LICENCES = [f'AirBeige={ROOT / "LICENSE"}',
             f'BearSSL={ROOT / "third_party/bearssl/LICENSE.txt"}',
             f'Apple Lossless Audio Codec={ROOT / "third_party/alac/LICENSE"}',
-            f'mDNSResponder={ROOT / "third_party/mdnsresponder/LICENSE"}']
+            f'mDNSResponder={ROOT / "third_party/mdnsresponder/LICENSE"}',
+            f"mDNSResponder's MD5 code={ROOT / 'third_party/notices/mDNSResponder-MD5.txt'}"]
 TITLE = 'AirBeige Acknowledgements'
 
 failures = 0
