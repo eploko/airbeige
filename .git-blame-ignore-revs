@@ -1,0 +1,6 @@
+# Formatting-only commits for git blame to skip:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub's blame view reads this file by itself.
+
+# Indent with four spaces instead of tabs
+1c49f001bc0b0d72309ff37a9a31d433044fc308
