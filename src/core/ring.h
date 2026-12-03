@@ -4,8 +4,13 @@
 #include <stdint.h>
 
 /* The playback ring: decoded audio kept by RTP timestamp, one packet per slot.
-   One writer (the audio notifier) and one reader (the Sound Manager callback),
-   neither of which may allocate, so the storage is the caller's.
+   Written by the notifiers that receive audio (new packets on the audio
+   port, resent ones on the control port) and read by
+   the Sound Manager callback; none of them may allocate, so the storage is
+   the caller's. The writer sets the read position only when the first
+   packet sets the base, before publishing it; the reader owns it after.
+   A reset (FLUSH) happens at task time, while the caller keeps both sides
+   away from the ring.
 
    Packets sit on a grid: the first packet after a reset sets the base, and
    every packet's RTP timestamp is base + k * frames_per_packet. A slot holds
