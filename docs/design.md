@@ -70,7 +70,7 @@ The clock model maps the G4's `Microseconds()` time to the sender's NTP time. Fo
 
 - Before the first deadline the G4 plays silence.
 - Late packets are skipped.
-- When the gap between when a frame will be heard and its deadline stays beyond ±2 ms, one frame per packet is dropped or repeated, as shairport-sync does. No resampling.
+- When the gap between when a frame will be heard and its deadline stays beyond ±2 ms, one frame per 1,024-frame Sound Manager buffer is dropped or repeated (shairport-sync does it per packet). No resampling.
 
 ### Volume
 
