@@ -233,6 +233,33 @@ static void WindowTextFits(const char *state)
 	Check(spare >= 24, what);
 }
 
+/* The balloon the window shows at its local point h, v. */
+static short HelpAt(WindowRef w, short h, short v)
+{
+	Point p;
+	Rect hot;
+	GrafPtr saved;
+	p.h = h;
+	p.v = v;
+	GetPort(&saved);
+	SetPort((GrafPtr)w);
+	LocalToGlobal(&p);
+	SetPort(saved);
+	return ab_window_help(p, &hot);
+}
+
+/* A dialog finds its balloons through the help item at the end of its items. */
+static void DialogHelp(DialogRef dialog, short id, const char *name)
+{
+	DialogItemType type;
+	Handle h;
+	Rect r;
+	char what[96];
+	GetDialogItem(dialog, CountDITL(dialog), &type, &h, &r);
+	snprintf(what, sizeof(what), "%s has Balloon Help", name);
+	Check((type & 0x7F) == kHelpDialogItem && GetResource('hdlg', id) != NULL, what);
+}
+
 static short Height(WindowRef w)
 {
 	return (short)(w->portRect.bottom - w->portRect.top);
@@ -263,6 +290,8 @@ int main(void)
 	SelectWindow(w);
 	Show("key", w);
 	WindowTextFits("key");
+	Check(HelpAt(w, 188, 106) == kHelpDrop && HelpAt(w, 306, 180) == kHelpChoose && HelpAt(w, 100, 20) == 0,
+		"the key window's drop well and Choose File\xC9 have their own balloons");
 	key_height = Height(w);
 
 	{
@@ -354,6 +383,9 @@ int main(void)
 		ab_window_set_view(&view);
 		Show("status-details", w);
 		WindowTextFits("status-details");
+		Check(HelpAt(w, 70, 30) == kHelpStatus && HelpAt(w, 200, 75) == kHelpVolume
+			&& HelpAt(w, 40, 96) == kHelpDetailsHide && HelpAt(w, 150, 140) == kHelpDetails,
+			"each part of the status window has its own balloon");
 		Check(Height(w) > closed_height + AB_VIEW_ROWS * 14, "opening Details makes room for every line");
 		view.details_open = 0;
 		ab_window_set_view(&view);
@@ -380,6 +412,18 @@ int main(void)
 
 	ab_window_close();
 	MenusMatch();
+	{
+		short id, i, empty = 0;
+		Str255 s;
+		for (id = 128; id <= 131; id++)
+			Check(GetResource('hmnu', id) != NULL, id == 128 ? "the Apple menu has Balloon Help" : id == 129 ? "the File menu has Balloon Help"
+				: id == 130 ? "the Edit menu has Balloon Help" : "the Window menu has Balloon Help");
+		for (i = kHelpDrop; i <= kHelpDetails; i++) {
+			GetIndString(s, 129, i);
+			if (!s[0]) empty++;
+		}
+		Check(empty == 0, "every window balloon has its text");
+	}
 
 	{
 		DialogRef about = ab_about_create(), licences;
@@ -394,6 +438,7 @@ int main(void)
 			Check(ok.top - text.bottom >= 16, "the text keeps at least 16 pixels clear of the buttons");
 			ButtonsFit(about, "About");
 			EscapeCloses(about, "About");
+			DialogHelp(about, 129, "About");
 			{
 				/* Each line drawn beside the icon must fit its text area with
 				   room to grow, as button labels must: nothing stops an
@@ -420,6 +465,7 @@ int main(void)
 		if (licences) {
 			ButtonsFit(licences, "Acknowledgements");
 			EscapeCloses(licences, "Acknowledgements");
+			DialogHelp(licences, 130, "Acknowledgements");
 			DrawDialog(licences);
 			Show("acknowledgements", GetDialogWindow(licences));
 			DisposeDialog(licences);
@@ -444,6 +490,7 @@ int main(void)
 		Check(prefs != NULL, "the Preferences dialog opens");
 		if (prefs) {
 			ButtonsFit(prefs, "Preferences");
+			DialogHelp(prefs, 131, "Preferences");
 			Check(ChooseActive(prefs), "with logging on, Choose\xC9 can be clicked");
 			DrawDialog(prefs);
 			Show("preferences", GetDialogWindow(prefs));

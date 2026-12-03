@@ -18,6 +18,11 @@ enum {
 	kStrErrNotPemHint, kStrErrTryAnother, kStrErrSaveHint
 };
 
+/* The window's balloons: the 'STR#' 129 list in ui.r. */
+enum {
+	kHelpDrop = 1, kHelpChoose, kHelpStatus, kHelpVolume, kHelpDetailsShow, kHelpDetailsHide, kHelpDetails
+};
+
 /* The string at index, with each ^0 and ^1 replaced by arg0 and arg1 (which
    may be NULL when unused). Always NUL-terminated; cut short if out is. */
 void ab_string(short index, const char *arg0, const char *arg1, char *out, size_t cap);

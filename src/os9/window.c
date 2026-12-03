@@ -482,6 +482,45 @@ int ab_window_details_open(void)
 	return gView.details_open;
 }
 
+short ab_window_help(Point where, Rect *hot)
+{
+	struct { Rect r; short help; } part[4];
+	short n = 0, i, help = 0, top = TriangleTop(&gView);
+	GrafPtr saved;
+	GetPort(&saved);
+	SetPort((GrafPtr)gWindow);
+	GlobalToLocal(&where);
+	if (gView.mode == AB_VIEW_KEY) {
+		WellRect(&part[n].r);
+		part[n++].help = kHelpDrop;
+		part[n].r = (**gChoose).contrlRect;
+		part[n++].help = kHelpChoose;
+	} else {
+		SetRect(&part[n].r, MARGIN - 5, 14, WIDTH - MARGIN, 46);
+		part[n++].help = kHelpStatus;
+		if (gView.volume[0]) {
+			SetRect(&part[n].r, TEXT_LEFT, VolumeTop(), WIDTH - MARGIN, (short)(VolumeTop() + 30));
+			part[n++].help = kHelpVolume;
+		}
+		SetRect(&part[n].r, MARGIN, top, WIDTH - MARGIN, (short)(top + TRIANGLE_HEIGHT));
+		part[n++].help = gView.details_open ? kHelpDetailsHide : kHelpDetailsShow;
+		if (gView.details_open && gView.rows) {
+			SetRect(&part[n].r, MARGIN, (short)(top + TRIANGLE_HEIGHT), WIDTH - MARGIN,
+				(short)(top + TRIANGLE_HEIGHT + gView.rows * ROW_HEIGHT + 4));
+			part[n++].help = kHelpDetails;
+		}
+	}
+	for (i = 0; i < n && !help; i++) {
+		if (!PtInRect(where, &part[i].r)) continue;
+		help = part[i].help;
+		*hot = part[i].r;
+		LocalToGlobal((Point *)&hot->top);
+		LocalToGlobal((Point *)&hot->bottom);
+	}
+	SetPort(saved);
+	return help;
+}
+
 void ab_window_position(short *top, short *left)
 {
 	GrafPtr saved;

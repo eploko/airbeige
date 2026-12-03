@@ -72,6 +72,11 @@ int ab_window_details_open(void);
    inside its button. For tests. */
 short ab_window_spare(char *tightest, size_t cap);
 
+/* Balloon Help for the window's part at where (global): its balloon's index
+   in 'STR#' 129 and, in hot, the part's rectangle (global), or 0 where the
+   window has no balloon. */
+short ab_window_help(Point where, Rect *hot);
+
 /* The window's top left in global coordinates, for the preferences. */
 void ab_window_position(short *top, short *left);
 

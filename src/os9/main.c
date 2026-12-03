@@ -5,6 +5,7 @@
 #include <string.h>
 #include <Appearance.h>
 #include <AppleEvents.h>
+#include <Balloons.h>
 #include <Devices.h>
 #include <Dialogs.h>
 #include <Events.h>
@@ -441,6 +442,25 @@ static void ModalEvents(const EventRecord *e)
 	else if (e->what == updateEvt && ab_window_is((WindowRef)e->message)) ab_window_update();
 }
 
+/* Balloon Help for the window, whose parts AirBeige draws itself: while
+   Show Balloons is on, the balloon for the part under the pointer. Menus
+   and dialogs show theirs from their help resources. */
+static void Balloon(Point where)
+{
+	static short shown;
+	Rect hot;
+	short help = HMGetBalloons() && ab_window_is(FrontWindow()) ? ab_window_help(where, &hot) : 0;
+	HMMessageRecord message;
+	if (help == shown) return;
+	if (shown && HMIsBalloon()) HMRemoveBalloon();
+	shown = help;
+	if (!help) return;
+	message.hmmHelpType = khmmStringRes;
+	message.u.hmmStringRes.hmmResID = 129;
+	message.u.hmmStringRes.hmmIndex = help;
+	HMShowBalloon(&message, where, &hot, NULL, 0, 0, kHMRegularWindow);
+}
+
 static void SavePosition(void)
 {
 	ab_settings settings;
@@ -643,6 +663,7 @@ int main(void)
 #endif
 	while (!gQuit) {
 		if (WaitNextEvent(everyEvent, &e, 1, NULL)) HandleEvent(&e);
+		Balloon(e.where);
 #if AIRBEIGE_RUN_SECONDS
 		if (TickCount() - start >= AIRBEIGE_RUN_SECONDS * 60UL) break;
 #endif
