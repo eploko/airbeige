@@ -15,6 +15,7 @@
 #include <Scrap.h>
 #include <Timer.h>
 #include "about.h"
+#include "measure_window.h"
 #include "menus.h"
 #include "modal.h"
 #include "prefs_window.h"
@@ -275,6 +276,62 @@ static void DialogHelp(DialogRef dialog, short id, const char *name)
 	Check((type & 0x7F) == kHelpDialogItem && GetResource('hdlg', id) != NULL, what);
 }
 
+/* Measure Output Delay in each of its states: drawn for a look, its labels
+   and wording fitting with room to grow, and its balloons there. */
+static void MeasureWindowStates(void)
+{
+	static const struct { const char *name; ab_measure_status status; int32_t min, delay, max; short err; } kResults[] = {
+		{ "measure-result", AB_MEASURE_OK, 13264, 13268, 13272, 0 },
+		{ "measure-rough", AB_MEASURE_OK, 12100, 13268, 14500, 0 },
+		{ "measure-not-heard", AB_MEASURE_NOT_HEARD, 0, 0, 0, 0 },
+		{ "measure-no-format", AB_MEASURE_NO_FORMAT, 0, 0, 0, 0 },
+		{ "measure-no-memory", AB_MEASURE_NO_MEMORY, 0, 0, 0, 0 },
+		{ "measure-failed", AB_MEASURE_FAILED, 0, 0, 0, -227 } };
+	ab_measure_sources sources, none;
+	ab_measure_result result;
+	DialogRef d;
+	size_t i;
+	char what[300], paragraph[256];
+	memset(&sources, 0, sizeof(sources));
+	sources.count = 2;
+	sources.selected = 2;
+	sources.line = 1;
+	strcpy(sources.names[0], "Line In");
+	strcpy(sources.names[1], "None");
+	memset(&none, 0, sizeof(none));
+	for (i = 0; i < 3 + sizeof(kResults) / sizeof(kResults[0]); i++) {
+		const char *name;
+		if (i == 0) { name = "measure-ready"; d = ab_measure_window_create(&sources, NULL, 0); }
+		else if (i == 1) { name = "measure-measuring"; d = ab_measure_window_create(&sources, NULL, 1); }
+		else if (i == 2) { name = "measure-no-input"; d = ab_measure_window_create(&none, NULL, 0); }
+		else {
+			memset(&result, 0, sizeof(result));
+			result.status = kResults[i - 3].status;
+			result.clicks = 18;
+			result.heard = result.status == AB_MEASURE_OK ? 18 : 2;
+			result.min_us = kResults[i - 3].min;
+			result.delay_us = kResults[i - 3].delay;
+			result.max_us = kResults[i - 3].max;
+			result.err = kResults[i - 3].err;
+			name = kResults[i - 3].name;
+			d = ab_measure_window_create(&sources, &result, 0);
+		}
+		snprintf(what, sizeof(what), "%s: the dialog opens", name);
+		Check(d != NULL, what);
+		if (!d) continue;
+		LabelsFit(d, name);
+		{
+			short spare = ab_measure_window_spare(d, paragraph, sizeof(paragraph));
+			snprintf(what, sizeof(what), "%s: the wording leaves 16 pixels to grow (%d, under \"%.40s\")", name, spare, paragraph);
+			Check(spare >= 16, what);
+		}
+		if (i == 0) DialogHelp(d, 132, "Measure Output Delay");
+		DrawDialog(d);
+		Show(name, GetDialogWindow(d));
+		ab_measure_window_dispose(d);
+	}
+}
+
 /* The output delay's field shows its widest value whole. */
 static void DelayFieldFits(DialogRef prefs)
 {
@@ -382,7 +439,7 @@ static void TypingInPreferences(void)
 	gStage = 0;
 	gKey = KEY_ESCAPE;
 	Expect(NULL);
-	result = ab_prefs_window_run(TypingEvents);
+	result = ab_prefs_window_run(TypingEvents, NULL, NULL);
 	Done();
 	fprintf(gOut, "typed: \"%s\", \"%s\", \"%s\", \"%s\"; cut \"%s\"\n", gTyped[0], gTyped[1], gTyped[2], gTyped[3], gCut);
 	Check(strcmp(gTyped[0], "25") == 0, "the output delay takes digits in place of the selection, refusing a letter and a fourth digit");
@@ -493,7 +550,7 @@ int main(void)
 	Check(gUpdates > 0, "and so does the window's redraw");
 	Expect(w);
 	{
-		int result = ab_prefs_window_run(TestEvents);
+		int result = ab_prefs_window_run(TestEvents, NULL, NULL);
 		Done();
 		Check(result == 0, "Escape cancels Preferences");
 	}
@@ -618,7 +675,7 @@ int main(void)
 		fprintf(gOut, "short path %s\n", path);
 		Check(strchr(path, (char)0xC9) != NULL && TextWidth(path, 0, (short)strlen(path)) <= 60,
 			"a long path is shortened in the middle to fit");
-		prefs = ab_prefs_window_create(1, &file, 13);
+		prefs = ab_prefs_window_create(1, &file, 13, 1);
 		Check(prefs != NULL, "the Preferences dialog opens");
 		if (prefs) {
 			LabelsFit(prefs, "Preferences");
@@ -629,15 +686,19 @@ int main(void)
 			Show("preferences", GetDialogWindow(prefs));
 			DisposeDialog(prefs);
 		}
-		prefs = ab_prefs_window_create(0, NULL, 250);
+		prefs = ab_prefs_window_create(0, NULL, 250, 0);
 		if (prefs) {
+			ControlHandle measure;
 			Check(!ChooseActive(prefs), "with logging off, Choose\xC9 is dimmed");
+			Check(GetDialogItemAsControl(prefs, 9, &measure) == noErr && (**measure).contrlHilite == 255,
+				"while a sender is connected, Measure\xC9 is dimmed");
 			DrawDialog(prefs);
 			Show("preferences-off", GetDialogWindow(prefs));
 			DisposeDialog(prefs);
 		}
 	}
 
+	MeasureWindowStates();
 	TypingInPreferences();
 
 	fprintf(gOut, gFailures ? "FAILED: %d failures\n" : "PASSED: %d failures\n", gFailures);

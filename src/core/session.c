@@ -154,6 +154,18 @@ size_t ab_session_bad_request(char *out, size_t cap)
 	return ab_rtsp_response_finish(&resp, NULL, 0);
 }
 
+int ab_session_refused_while_busy(ab_rtsp_method method)
+{
+	return method == AB_RTSP_ANNOUNCE || method == AB_RTSP_SETUP || method == AB_RTSP_RECORD;
+}
+
+size_t ab_session_busy_reply(const ab_rtsp_request *req, char *out, size_t cap)
+{
+	ab_rtsp_response resp;
+	ab_rtsp_response_begin(&resp, out, cap, 453, req, NULL);
+	return ab_rtsp_response_finish(&resp, NULL, 0);
+}
+
 size_t ab_raop_instance_name(const uint8_t device_id[6], const char *name, char *out, size_t cap)
 {
 	static const char kHex[] = "0123456789ABCDEF";

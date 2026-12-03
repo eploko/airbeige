@@ -47,6 +47,8 @@ add_application(AirBeige CREATOR ABge
     window.c
     about.c
     prefs_window.c
+    measure_window.c
+    measure.c
     modal.c
     strings.c
     log.c

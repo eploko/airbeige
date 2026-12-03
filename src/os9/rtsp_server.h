@@ -28,6 +28,10 @@ typedef struct {
 	int32_t volume_cdb;          /* the last volume set, hundredths of a decibel */
 } ab_server_state;
 void ab_rtsp_server_state(ab_server_state *state);
+
+/* While busy (AirBeige is measuring its output), senders may connect but not
+   start a stream (ab_session_refused_while_busy). */
+void ab_rtsp_server_set_busy(int busy);
 void ab_rtsp_server_stop(void);
 
 #endif

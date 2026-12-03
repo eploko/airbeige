@@ -62,6 +62,14 @@ size_t ab_session_handle(ab_session *session, const ab_rtsp_request *req, char *
 /* The reply for a request that could not be parsed. */
 size_t ab_session_bad_request(char *out, size_t cap);
 
+/* While the receiver cannot play (it is measuring its own output), requests
+   that would start a stream are turned away as shairport-sync turns them
+   away when another sender is playing: 453, which it words "Unauthorized"
+   (shairport-sync 5.6.3, rtsp.c: handle_announce and handle_setup, and its
+   reason table). Other requests are answered as usual. */
+int ab_session_refused_while_busy(ab_rtsp_method method);
+size_t ab_session_busy_reply(const ab_rtsp_request *req, char *out, size_t cap);
+
 /* The Bonjour instance name: the device ID as 12 upper-case hex digits, '@',
    then the receiver's name. Returns the length, or 0 if out is too small. */
 size_t ab_raop_instance_name(const uint8_t device_id[6], const char *name, char *out, size_t cap);

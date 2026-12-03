@@ -506,6 +506,21 @@ static void ApplyLog(void)
 #endif
 }
 
+/* Measuring needs the sound output, so not while a sender is connected. */
+static int CanMeasure(void)
+{
+	ab_server_state state;
+	if (!gRunning) return 1;
+	ab_rtsp_server_state(&state);
+	return !state.connected;
+}
+
+/* While the measuring dialog is open, senders may connect but not stream. */
+static void Busy(int on)
+{
+	if (gRunning) ab_rtsp_server_set_busy(on);
+}
+
 /* After Preferences, and at start: playback follows the output delay at once. */
 static void ApplyDelay(void)
 {
@@ -533,7 +548,7 @@ static void DoMenuCommand(long choice)
 		else if (item == kQuitItem) gQuit = 1;
 		break;
 	case kEditMenu:
-		if (item == kPrefsItem && ab_prefs_window_run(ModalEvents)) {
+		if (item == kPrefsItem && ab_prefs_window_run(ModalEvents, CanMeasure, Busy)) {
 			ApplyLog();
 			ApplyDelay();
 		}

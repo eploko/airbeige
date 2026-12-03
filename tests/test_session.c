@@ -252,6 +252,36 @@ static void answers_unhandled_methods_with_501(void)
 }
 
 /* The Bonjour name's prefix must be the device ID signed in Apple-Response. */
+/* While AirBeige measures its own output, a sender must be refused as
+   shairport-sync refuses one when another is playing, so it reports the
+   receiver busy instead of streaming into a measurement; picking the
+   receiver (OPTIONS, with or without a challenge) still works. */
+static void turns_streams_away_while_busy(void)
+{
+	static const char *const kRefused[] = {
+		"ANNOUNCE rtsp://192.0.2.149/1 RTSP/1.0\r\nCSeq: 7\r\n\r\n",
+		"SETUP rtsp://192.0.2.149/1 RTSP/1.0\r\nCSeq: 7\r\n\r\n",
+		"RECORD rtsp://192.0.2.149/1 RTSP/1.0\r\nCSeq: 7\r\n\r\n" };
+	static const char *const kAnswered[] = {
+		"OPTIONS * RTSP/1.0\r\nCSeq: 7\r\n\r\n",
+		"SET_PARAMETER rtsp://192.0.2.149/1 RTSP/1.0\r\nCSeq: 7\r\n\r\n",
+		"TEARDOWN rtsp://192.0.2.149/1 RTSP/1.0\r\nCSeq: 7\r\n\r\n" };
+	ab_rtsp_request req;
+	char reply[256];
+	size_t i;
+	for (i = 0; i < sizeof(kRefused) / sizeof(kRefused[0]); i++) {
+		CHECK(ab_rtsp_parse(kRefused[i], strlen(kRefused[i]), &req));
+		CHECK(ab_session_refused_while_busy(req.method));
+		CHECK(ab_session_busy_reply(&req, reply, sizeof(reply)) > 0);
+		CHECK(strncmp(reply, "RTSP/1.0 453 Unauthorized\r\n", 27) == 0);
+		CHECK(strstr(reply, "\r\nCSeq: 7\r\n") != NULL);
+	}
+	for (i = 0; i < sizeof(kAnswered) / sizeof(kAnswered[0]); i++) {
+		CHECK(ab_rtsp_parse(kAnswered[i], strlen(kAnswered[i]), &req));
+		CHECK(!ab_session_refused_while_busy(req.method));
+	}
+}
+
 static void names_the_service_after_the_device_id(void)
 {
 	char name[64];
@@ -297,6 +327,7 @@ int main(void)
 	RUN(records_a_flush);
 	RUN(tears_down);
 	RUN(answers_unhandled_methods_with_501);
+	RUN(turns_streams_away_while_busy);
 	RUN(names_the_service_after_the_device_id);
 	RUN(advertises_what_macos_requires);
 	return check_failures;

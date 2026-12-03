@@ -81,16 +81,6 @@ target_compile_definitions(AirBeigeG4Stall PRIVATE PLAYBACK_TEST STALL_TEST)
 target_include_directories(AirBeigeG4Stall PRIVATE "${CMAKE_SOURCE_DIR}/src/os9" "${CMAKE_SOURCE_DIR}/tests")
 target_link_libraries(AirBeigeG4Stall airbeige_core alac_encoder -lOpenTransportAppPPC -lOpenTransportLib -lOpenTptInternetLib -lSoundLib)
 
-# The sound output delay, with line out cabled to line in (plan step 6).
-add_application(AirBeigeG4Latency CONSOLE
-    latency.c
-    "${CMAKE_SOURCE_DIR}/src/os9/measure.c"
-    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
-    "${CMAKE_SOURCE_DIR}/src/os9/size.r")
-target_include_directories(AirBeigeG4Latency PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
-target_compile_options(AirBeigeG4Latency PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(AirBeigeG4Latency -lSoundLib)
-
 # The preferences file: key, settings and log alias across relaunches, renames and damage.
 add_application(AirBeigeG4Prefs CONSOLE
     prefs_test.c
@@ -117,6 +107,8 @@ add_application(AirBeigeG4Windows
     "${CMAKE_SOURCE_DIR}/src/os9/window.c"
     "${CMAKE_SOURCE_DIR}/src/os9/about.c"
     "${CMAKE_SOURCE_DIR}/src/os9/prefs_window.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/measure_window.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/measure.c"
     "${CMAKE_SOURCE_DIR}/src/os9/modal.c"
     "${CMAKE_SOURCE_DIR}/src/os9/prefs.c"
     "${CMAKE_SOURCE_DIR}/src/os9/log.c"
@@ -126,4 +118,19 @@ add_application(AirBeigeG4Windows
     ${G4_UI_RESOURCES})
 target_include_directories(AirBeigeG4Windows PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
 target_compile_options(AirBeigeG4Windows PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(AirBeigeG4Windows -lAppearanceLib -lDragLib -lNavigationLib -lIconServicesLib)
+target_link_libraries(AirBeigeG4Windows -lAppearanceLib -lDragLib -lNavigationLib -lIconServicesLib -lSoundLib)
+
+# The sound output delay with line out cabled to line in: measure.c, and the
+# Measure Output Delay dialog driven as a user would. Needs the cable.
+add_application(AirBeigeG4Latency
+    latency.c
+    "${CMAKE_SOURCE_DIR}/src/os9/measure.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/measure_window.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/modal.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/strings.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/log.c"
+    "${CMAKE_SOURCE_DIR}/src/os9/size.r"
+    ${G4_UI_RESOURCES})
+target_include_directories(AirBeigeG4Latency PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
+target_compile_options(AirBeigeG4Latency PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(AirBeigeG4Latency -lAppearanceLib -lIconServicesLib -lSoundLib)

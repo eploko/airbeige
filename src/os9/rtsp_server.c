@@ -33,6 +33,7 @@ static const ab_airport_key *gAirport;
 static uint8_t gIpv4[4], gDeviceId[6];
 static ab_ports gPorts;
 static int gNextNumber = 1;
+static int gBusy;
 
 /* The system volume before AirBeige first changed it, to put back afterwards. */
 static long gSavedVolume;
@@ -199,7 +200,10 @@ static void Process(Connection *c)
 			Close(c, "bad request");
 			return;
 		}
-		reply_len = ab_session_handle(&c->session, &req, reply, sizeof(reply));
+		if (gBusy && ab_session_refused_while_busy(req.method))
+			reply_len = ab_session_busy_reply(&req, reply, sizeof(reply));
+		else
+			reply_len = ab_session_handle(&c->session, &req, reply, sizeof(reply));
 		ab_log("RTSP %d: %s%s -> %.*s", c->number, MethodName(req.method),
 			ab_rtsp_header(&req, "Apple-Challenge", &challenge) ? " (challenge)" : "",
 			reply_len ? StatusLength(reply) : 16, reply_len ? reply + 9 : "(reply too long)");
@@ -365,6 +369,13 @@ void ab_rtsp_server_state(ab_server_state *state)
 	}
 	state->have_volume = gHaveAirplayVolume;
 	state->volume_cdb = gAirplayVolumeCdb;
+}
+
+void ab_rtsp_server_set_busy(int busy)
+{
+	if (busy == gBusy) return;
+	gBusy = busy;
+	ab_log("RTSP: %s", busy ? "busy measuring, turning streams away" : "taking streams again");
 }
 
 void ab_rtsp_server_stop(void)

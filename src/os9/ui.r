@@ -108,9 +108,35 @@ resource 'STR#' (128, "Wording") {
 		"The AirPort Express key is a text file starting “BEGIN RSA PRIVATE KEY”. Try another file.";
 		"Try another file.";
 		"Check that the startup disk has free space and isn’t locked; until then AirBeige will ask for the key each time it starts.";
-		/* 44-45: Preferences' output delay */
+		/* 44-46: Preferences' output delay */
 		"Sound output delay:";
-		"ms"
+		"ms";
+		"Measure…";
+		/* 47-70: Measure Output Delay */
+		"Measure Output Delay";
+		"AirBeige can time how long this Mac takes to play a sound, by playing clicks and listening for them.";
+		"1. Connect a cable from the sound output port to the sound input port.";
+		"2. Turn down your speakers or amplifier: the clicks are loud.";
+		"Listen through:";
+		"Measure";
+		"Measuring…";
+		"Time left: ^0 s. Press Command-period to stop.";
+		"Stop";
+		"This Mac’s sound comes out ^0 ms after AirBeige sends it.";
+		"AirBeige heard ^0 of ^1 clicks, all within ^2 µs of each other.";
+		"That spread makes this result rough. Measure again to check it.";
+		"Use ^0 ms";
+		"Measure Again";
+		"AirBeige didn’t hear the clicks.";
+		"Check that the cable runs from the sound output port to the sound input port, and that Listen through names that input. You can also type the delay in Preferences.";
+		"This Mac has no sound input, so AirBeige can’t measure the delay.";
+		"You can type the delay in Preferences instead.";
+		"This Mac’s sound input can’t record at CD quality, which measuring needs.";
+		"There isn’t enough memory to record the clicks.";
+		"Quit another application, then measure again.";
+		"AirBeige couldn’t play or record sound (error ^0).";
+		"Quit any other application that plays or records sound, then measure again.";
+		"OK"
 	}
 };
 
@@ -159,6 +185,7 @@ resource 'DITL' (131, "Preferences") {
 		{ 93, 11, 109, 162 }, StaticText { disabled, "" };
 		{ 93, 173, 109, 205 }, EditText { enabled, "" };
 		{ 93, 213, 109, 257 }, StaticText { disabled, "" };
+		{ 91, 260, 111, 350 }, Button { enabled, "" };
 		{ 0, 0, 0, 0 }, HelpItem { disabled, HMScanhdlg { 131 } }
 	}
 };
@@ -242,7 +269,62 @@ resource 'hdlg' (131, "Preferences") {
 		HMStringItem { { 101, 150 }, { 93, 11, 109, 162 }, "How long this Mac takes to play a sound once AirBeige hands it over. AirBeige plays that much earlier, so the sound keeps in step with the sender’s picture.",
 			"How long this Mac takes to play a sound once AirBeige hands it over. AirBeige plays that much earlier, so the sound keeps in step with the sender’s picture.", "", "" };
 		HMStringItem { { 101, 196 }, { 93, 173, 109, 205 }, "Type the output delay in milliseconds, from 0 to 999. It takes effect when you click OK, even while a sender is playing.", "", "", "" };
-		HMStringItem { { 101, 236 }, { 93, 213, 109, 257 }, "Milliseconds: thousandths of a second.", "Milliseconds: thousandths of a second.", "", "" }
+		HMStringItem { { 101, 236 }, { 93, 213, 109, 257 }, "Milliseconds: thousandths of a second.", "Milliseconds: thousandths of a second.", "", "" };
+		HMStringItem { { 101, 342 }, { 91, 260, 111, 350 }, "Measures the output delay by playing clicks through a cable from the sound output to the sound input.",
+			"Not available while a sender is connected.", "", "" }
+	}
+};
+
+/* Measure Output Delay, over Preferences. Item 4 draws the wording, wrapped,
+   and a caution icon for problems; the pop-up and the progress bar take
+   turns under it. The buttons change their titles with the dialog's state
+   (measure_window.c). Every edge shows 16 pixels from the frame to the
+   nearest ink, as in Preferences. */
+resource 'dlgx' (132) {
+	versionZero { kDialogFlagsUseThemeBackground + kDialogFlagsUseControlHierarchy + kDialogFlagsUseThemeControls }
+};
+
+resource 'DLOG' (132, "Measure Output Delay") {
+	{ 0, 0, 242, 372 }, movableDBoxProc, invisible, noGoAway, 0, 132, "", centerMainScreen
+};
+
+/* The pop-up of the sound input's sources (kControlPopupButtonProc with a
+   fixed width): its menu is made at run time (-12345: none yet), its title,
+   116 pixels wide, comes from 'STR#' 128. The title's ink starts 8 pixels
+   into the bounds. */
+resource 'CNTL' (132, "Listen through") {
+	{ 160, 8, 180, 292 }, 0, visible, 116, -12345, 401, 0, ""
+};
+
+/* The progress bar (kControlProgressBarProc), under "Measuring…"; shown only
+   while measuring. measure_window.c's BAR_TOP must match its top. Its frame
+   reaches 3 pixels past the right of its bounds. */
+resource 'CNTL' (133, "Progress") {
+	{ 40, 16, 52, 353 }, 0, visible, 100, 0, 80, 0, ""
+};
+
+resource 'DITL' (132, "Measure Output Delay") {
+	{
+		{ 200, 230, 220, 350 }, Button { enabled, "" };
+		{ 200, 148, 220, 218 }, Button { enabled, "Cancel" };
+		{ 200, 13, 220, 133 }, Button { enabled, "" };
+		{ 10, 13, 180, 356 }, UserItem { disabled };
+		{ 160, 8, 180, 292 }, Control { enabled, 132 };
+		{ 40, 16, 52, 353 }, Control { disabled, 133 };
+		{ 0, 0, 0, 0 }, HelpItem { disabled, HMScanhdlg { 132 } }
+	}
+};
+
+resource 'hdlg' (132, "Measure Output Delay") {
+	HelpMgrVersion, 0, hmDefaultOptions, 0, 0,
+	HMSkipItem { },
+	{
+		HMStringItem { { 210, 342 }, { 200, 230, 220, 350 }, "Does what it says: Measure plays the clicks, Stop ends the measuring, Use puts the result in Preferences, and OK closes this box.", "", "", "" };
+		HMStringItem { { 210, 210 }, { 200, 148, 220, 218 }, "Closes this box without changing Preferences.", "", "", "" };
+		HMStringItem { { 210, 125 }, { 200, 13, 220, 133 }, "Measures the output delay again.", "", "", "" };
+		HMStringItem { { 40, 200 }, { 10, 13, 148, 356 }, "What to do, or what AirBeige measured.", "What to do, or what AirBeige measured.", "", "" };
+		HMStringItem { { 170, 284 }, { 160, 8, 180, 292 }, "Picks the sound input the cable goes into.", "", "", "" };
+		HMStringItem { { 46, 200 }, { 40, 16, 52, 353 }, "How much of the measuring is done.", "How much of the measuring is done.", "", "" }
 	}
 };
 

@@ -16,7 +16,13 @@ enum {
 	kStrSender, kStrAirPlayVersion,
 	kStrVersion, kStrCreditCode, kStrCreditDesign, kStrCreditDesignBy, kStrLicence,
 	kStrErrNotPemHint, kStrErrTryAnother, kStrErrSaveHint,
-	kStrPrefsDelay, kStrPrefsMs
+	kStrPrefsDelay, kStrPrefsMs,
+	kStrPrefsMeasure, kStrTitleMeasure,
+	kStrMeasureIntro, kStrMeasureCable, kStrMeasureLoud, kStrMeasureListen, kStrMeasureButton,
+	kStrMeasuring, kStrMeasureTimeLeft, kStrMeasureStop,
+	kStrMeasureResult, kStrMeasureHeard, kStrMeasureRough, kStrMeasureUse, kStrMeasureAgain,
+	kStrMeasureNotHeard, kStrMeasureNotHeardHint, kStrMeasureNoInput, kStrMeasureTypeIt, kStrMeasureNoFormat,
+	kStrMeasureNoMemory, kStrMeasureNoMemoryHint, kStrMeasureFailed, kStrMeasureFailedHint, kStrOK
 };
 
 /* The window's balloons: the 'STR#' 129 list in ui.r. */

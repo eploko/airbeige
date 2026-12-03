@@ -10,10 +10,11 @@
 #include <Navigation.h>
 #include <Script.h>
 #include <TextUtils.h>
+#include "measure_window.h"
 #include "prefs.h"
 #include "strings.h"
 
-enum { kOK = 1, kCancel = 2, kLogBox = 3, kPathArea = 4, kChoose = 5, kDelayLabel = 6, kDelayField = 7, kDelayUnit = 8 };
+enum { kOK = 1, kCancel = 2, kLogBox = 3, kPathArea = 4, kChoose = 5, kDelayLabel = 6, kDelayField = 7, kDelayUnit = 8, kMeasure = 9 };
 
 /* The dialog's state between the user's clicks: whether to log, and where,
    the chosen file or else "AirBeige Log" on the desktop. */
@@ -21,6 +22,9 @@ static int gEnabled;
 static int gChosen;
 static FSSpec gFile;
 static UserItemUPP gDrawUPP;
+static DialogRef gDialog;
+static ab_modal_events gEvents;
+static int (*gCanMeasure)(void);
 
 void ab_full_path(const FSSpec *file, short width, char *out, size_t cap)
 {
@@ -131,6 +135,21 @@ static void ShowOK(DialogRef dialog)
 	if (GetDialogItemAsControl(dialog, kOK, &ok) == noErr) HiliteControl(ok, text[0] ? 0 : 255);
 }
 
+static void ShowMeasure(DialogRef dialog, int can)
+{
+	ControlHandle measure;
+	if (GetDialogItemAsControl(dialog, kMeasure, &measure) == noErr && ((**measure).contrlHilite == 255) == can)
+		HiliteControl(measure, can ? 0 : 255);
+}
+
+/* The application's events, and with each idle moment Measure… follows
+   whether a sender is connected. */
+static void Events(const EventRecord *e)
+{
+	gEvents(e);
+	if (e->what == nullEvent && gDialog && gCanMeasure) ShowMeasure(gDialog, gCanMeasure());
+}
+
 static void ShowState(DialogRef dialog)
 {
 	ControlHandle box, choose;
@@ -147,7 +166,7 @@ static void ShowState(DialogRef dialog)
 	SetPort(saved);
 }
 
-DialogRef ab_prefs_window_create(int log_enabled, const FSSpec *file, short delay_ms)
+DialogRef ab_prefs_window_create(int log_enabled, const FSSpec *file, short delay_ms, int can_measure)
 {
 	DialogRef dialog = GetNewDialog(131, NULL, (WindowRef)-1);
 	DialogItemType type;
@@ -169,6 +188,8 @@ DialogRef ab_prefs_window_create(int log_enabled, const FSSpec *file, short dela
 	SetText(dialog, kDelayLabel, kControlStaticTextTextTag, s);
 	ab_string(kStrPrefsMs, NULL, NULL, s, sizeof(s));
 	SetText(dialog, kDelayUnit, kControlStaticTextTextTag, s);
+	SetTitle(dialog, kMeasure, kStrPrefsMeasure);
+	ShowMeasure(dialog, can_measure);
 	snprintf(s, sizeof(s), "%d", delay_ms);
 	SetText(dialog, kDelayField, kControlEditTextTextTag, s);
 	SelectDialogItemText(dialog, kDelayField, 0, 32767);
@@ -214,7 +235,7 @@ static int ChooseFile(ab_modal_events events)
 	return chosen;
 }
 
-int ab_prefs_window_run(ab_modal_events events)
+int ab_prefs_window_run(ab_modal_events events, int (*can_measure)(void), void (*busy)(int on))
 {
 	ab_settings settings;
 	FSSpec file;
@@ -223,12 +244,29 @@ int ab_prefs_window_run(ab_modal_events events)
 	DialogItemIndex item = 0;
 
 	ab_prefs_settings(&settings);
-	dialog = ab_prefs_window_create(settings.log_enabled && have, have ? &file : NULL, settings.output_delay_ms);
+	dialog = ab_prefs_window_create(settings.log_enabled && have, have ? &file : NULL, settings.output_delay_ms,
+		can_measure ? can_measure() : 1);
 	if (!dialog) return 0;
+	gDialog = dialog;
+	gEvents = events;
+	gCanMeasure = can_measure;
 	while (item != kOK && item != kCancel) {
-		ab_modal_dialog(events, kDelayField, ab_prefs_delay_accepts, &item);
+		ab_modal_dialog(Events, kDelayField, ab_prefs_delay_accepts, &item);
 		if (item == kDelayField) {
 			ShowOK(dialog);
+		} else if (item == kMeasure) {
+			short ms;
+			if (ab_measure_window_run(events, busy, &ms)) {
+				char text[8];
+				snprintf(text, sizeof(text), "%d", ms);
+				SetText(dialog, kDelayField, kControlEditTextTextTag, text);
+				SelectDialogItemText(dialog, kDelayField, 0, 32767);
+				{
+					ControlHandle field;
+					if (GetDialogItemAsControl(dialog, kDelayField, &field) == noErr) Draw1Control(field);
+				}
+				ShowOK(dialog);
+			}
 		} else if (item == kChoose) {
 			ChooseFile(events);
 			ShowState(dialog);
@@ -237,6 +275,7 @@ int ab_prefs_window_run(ab_modal_events events)
 			ShowState(dialog);
 		}
 	}
+	gDialog = NULL;
 	if (item == kOK) {
 		char text[8];
 		ab_modal_field_text(dialog, kDelayField, text, sizeof(text));
