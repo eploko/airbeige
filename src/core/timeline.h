@@ -26,7 +26,8 @@ int ab_airplay_version(const char *user_agent, size_t len);
 
 /* Applies a control-port sync packet (packet[1] == 0xD4, 20 bytes):
    latency = (rtp_now - rtp_now_less_latency), plus 11025 frames if the flags
-   are 7 or the sender's AirPlay version is at most 353 or at least 371, then
+   are 7 or the sender's AirPlay version is known and at most 353 or at least
+   371, then
    clamped to the ANNOUNCE bounds (0 means no bound). Latencies the playback
    ring cannot hold are ignored, keeping the previous one.
    Returns 1 if the packet was a sync packet and the timeline was updated. */
