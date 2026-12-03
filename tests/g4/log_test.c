@@ -71,10 +71,11 @@ int main(void)
     CHECK(n > 0 && n < 20 && Count(buf, n, '\n') == 1 && !strstr(buf, "earlier"), "a named test log starts empty, with LF line ends");
     FSpDelete(&fresh);
 
+    /* Logging with no file open must be harmless: if it crashed, the
+       summary below would never be written. */
     ab_log_open(NULL);
-    ab_log("console only");
+    ab_log("no file open");
     ab_log_close();
-    CHECK(1, "logging with no file open does not fail");
 
     fprintf(gOut, gFailures ? "FAILED: %d failures\n" : "PASSED: %d failures\n", gFailures);
     fclose(gOut);
