@@ -198,7 +198,7 @@ static void Done(void)
     RmvTime((QElemPtr)&gWatchdog);
 }
 
-/* Whether a key closes dialog with OK, as ModalDialog would see it: every
+/* Whether a key closes a dialog with OK, as ModalDialog would see it: every
    loop that runs a dialog hands keys to the standard filter. Key events
    carry btnState while the mouse button is up. */
 static int ClosesWith(DialogRef dialog, unsigned char c, short key, EventModifiers modifiers)
