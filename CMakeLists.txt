@@ -34,8 +34,10 @@ else()
     set(AIRBEIGE_HAVE_DEV_KEY OFF)
 endif()
 
-# BearSSL, vendored as a git subtree. Only the parts AirPlay needs: RSA, the
-# big-integer code under it, SHA-1 for OAEP, and AES.
+# BearSSL, vendored as a git subtree. Only the directories holding what
+# AirPlay needs (RSA, the big-integer code under it, SHA-1 for OAEP, and AES)
+# are compiled, whole; from the static library only the objects AirBeige uses
+# are linked.
 file(GLOB BEARSSL_SOURCES
     third_party/bearssl/src/codec/*.c
     third_party/bearssl/src/hash/*.c
