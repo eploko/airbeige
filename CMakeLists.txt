@@ -65,7 +65,8 @@ elseif(CMAKE_C_BYTE_ORDER STREQUAL "LITTLE_ENDIAN")
     target_compile_definitions(alac_codec PUBLIC TARGET_RT_LITTLE_ENDIAN=1)
 endif()
 
-# Portable core: plain C, no Mac OS calls. Built for the host (unit tests)
+# Portable core: C, with a C++ wrapper for Apple's ALAC decoder; no Mac OS
+# calls. Built for the host (unit tests)
 # and for the G4 (inside the OS 9 application).
 add_library(airbeige_core STATIC
     src/core/base64.c
