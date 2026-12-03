@@ -4,6 +4,20 @@
 # every copy of it.
 # Each directory that builds an application with them gets its own copies,
 # since CMake only tracks generated files within one directory.
+
+# The licences of the code in AirBeige, each under its component's name: built
+# into the application, and shipped beside it as "AirBeige Acknowledgements".
+set(AIRBEIGE_LICENCES
+    "AirBeige=${CMAKE_SOURCE_DIR}/LICENSE"
+    "BearSSL=${CMAKE_SOURCE_DIR}/third_party/bearssl/LICENSE.txt"
+    "Apple Lossless Audio Codec=${CMAKE_SOURCE_DIR}/third_party/alac/LICENSE"
+    "mDNSResponder=${CMAKE_SOURCE_DIR}/third_party/mdnsresponder/LICENSE")
+set(AIRBEIGE_LICENCE_FILES
+    "${CMAKE_SOURCE_DIR}/LICENSE"
+    "${CMAKE_SOURCE_DIR}/third_party/bearssl/LICENSE.txt"
+    "${CMAKE_SOURCE_DIR}/third_party/alac/LICENSE"
+    "${CMAKE_SOURCE_DIR}/third_party/mdnsresponder/LICENSE")
+
 function(airbeige_ui_resources out_var)
     set(os9 "${CMAKE_SOURCE_DIR}/src/os9")
     set(ui_r "${CMAKE_CURRENT_BINARY_DIR}/ui.r")
@@ -20,16 +34,11 @@ function(airbeige_ui_resources out_var)
         DEPENDS "${CMAKE_SOURCE_DIR}/tools/png_to_icons.py" "${os9}/icons/airbeige-32.png" "${os9}/icons/airbeige-16.png"
         COMMENT "Generating AirBeige's icon resources")
     set(ack_r "${CMAKE_CURRENT_BINARY_DIR}/acknowledgements.r")
-    set(tp "${CMAKE_SOURCE_DIR}/third_party")
     add_custom_command(
         OUTPUT "${ack_r}"
-        COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" "${ack_r}"
-            "AirBeige=${CMAKE_SOURCE_DIR}/LICENSE"
-            "BearSSL=${tp}/bearssl/LICENSE.txt"
-            "Apple Lossless Audio Codec=${tp}/alac/LICENSE"
-            "mDNSResponder=${tp}/mdnsresponder/LICENSE"
-        DEPENDS "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" "${CMAKE_SOURCE_DIR}/LICENSE"
-            "${tp}/bearssl/LICENSE.txt" "${tp}/alac/LICENSE" "${tp}/mdnsresponder/LICENSE"
-        COMMENT "Gathering the licences for Acknowledgements")
+        COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" "${ack_r}" ${AIRBEIGE_LICENCES}
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" ${AIRBEIGE_LICENCE_FILES}
+        COMMENT "Gathering the licences into the application"
+        VERBATIM)
     set(${out_var} "${ui_r}" "${icons_r}" "${ack_r}" PARENT_SCOPE)
 endfunction()

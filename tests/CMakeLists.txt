@@ -30,3 +30,5 @@ add_test(NAME test_alac COMMAND test_alac)
 
 # The icon converter: palettes as the G4 reports them, exact pixels, bad input refused.
 add_test(NAME test_png_to_icons COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tests/test_png_to_icons.py")
+# The licence gatherer: the shipped document and the resource hold the same text.
+add_test(NAME test_licences COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tests/test_licences.py")

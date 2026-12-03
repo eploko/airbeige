@@ -30,6 +30,18 @@ set(AIRBEIGE_LOG_FILE "" CACHE STRING "Always log to this file next to the appli
 include(resources.cmake)
 airbeige_ui_resources(AIRBEIGE_UI_RESOURCES)
 
+# "AirBeige Acknowledgements", the licences as a SimpleText document to ship
+# beside the application, in MacBinary as AirBeige.bin is.
+set(AIRBEIGE_ACK_DOCUMENT "${CMAKE_CURRENT_BINARY_DIR}/AirBeige Acknowledgements.bin")
+add_custom_command(
+    OUTPUT "${AIRBEIGE_ACK_DOCUMENT}"
+    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py"
+        --document "AirBeige Acknowledgements" "${AIRBEIGE_ACK_DOCUMENT}" ${AIRBEIGE_LICENCES}
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" ${AIRBEIGE_LICENCE_FILES}
+    COMMENT "Writing AirBeige Acknowledgements"
+    VERBATIM)
+add_custom_target(AirBeigeAcknowledgements ALL DEPENDS "${AIRBEIGE_ACK_DOCUMENT}")
+
 add_application(AirBeige CREATOR ABge
     main.c
     window.c
