@@ -76,7 +76,7 @@ The clock model maps the G4's `Microseconds()` time to the sender's NTP time. Fo
 
 AirPlay sends volume in decibels: 0 (loudest) down to −30, and −144 for mute. The G4's system volume is absolute, 0 to `0x0100` per channel. The mapping treats that scale as linear in amplitude: level = 256 × 10^(dB/20), rounded, at least 1 unless muted, so 0 dB is `0x0100` and −30 dB is `0x0008`. −144 sets level 0. Whether the scale really is linear is checked by ear in plan step 6.
 
-This G4 normally sits at `0x0006` because it drives an amplifier, which is just below AirPlay's −30 dB. Most of the sender's slider is therefore louder than the usual listening level; this was accepted when the mapping was chosen.
+This G4 normally sits at `0x0006` because it drives an amplifier, which is just below AirPlay's −30 dB. Most of the sender's slider is therefore louder than the usual listening level.
 
 Before AirBeige first changes the system volume it saves the current setting, and puts it back when the connection that changed it ends: TEARDOWN, the sender disconnecting, or AirBeige quitting. If another session is playing then, that session takes over the restoring. A change made on the G4 itself during a session is undone by the restore.
 
