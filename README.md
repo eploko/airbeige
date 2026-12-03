@@ -66,7 +66,7 @@ cmake --build build/os9
 
 The application is `build/os9/src/os9/AirBeige.bin` (MacBinary; StuffIt Expander turns it back into the application), with `AirBeige.dsk`, a disk image, beside it. The release is `AirBeige-1.0.sit.bin` beside them: a StuffIt archive in MacBinary, holding the folder **AirBeige 1.0** with the application and **AirBeige Acknowledgements**, the licences as a SimpleText document (`AirBeige Acknowledgements.bin` is that document on its own). Builds are optimised by default: unoptimised, the RSA signature takes about 470 ms on the G4.
 
-Two cache variables help testing: `AIRBEIGE_LOG_FILE` makes AirBeige always write its log to that file next to the application (empty by default, when the log follows Preferences), and `AIRBEIGE_RUN_SECONDS` quits after that many seconds (default 0: run until Cmd-Q).
+Two cache variables help testing: `AIRBEIGE_LOG_FILE` makes AirBeige always write its log to that file next to the application (empty by default, when the log follows Preferences), and `AIRBEIGE_RUN_SECONDS` quits after that many seconds (default 0: run until Command-Q).
 
 **Tests on the classic Mac** run through Retro68's LaunchAPPL, with LaunchAPPLServer running there and accepting TCP connections. Results come back in a file named `out`, which LaunchAPPL prints. For example:
 
@@ -92,7 +92,7 @@ LaunchAPPL -e tcp --tcp-address <classic Mac's address> build/os9/tests/g4/AirBe
 
 ## Running
 
-Copy `AirBeige-1.0.sit.bin` to the classic Mac and drop it on StuffIt Expander, which makes the folder **AirBeige 1.0**. Open AirBeige from it. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the classic Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Cmd-Q. **Edit › Preferences…** turns on a log file and chooses where it goes, and sets the sound output delay: type it in milliseconds, or click **Measure…** and follow the steps, with a cable from the sound output port to the sound input port. An amplifier or receiver that processes the sound adds a delay the measurement cannot see; add it by hand.
+Copy `AirBeige-1.0.sit.bin` to the classic Mac and drop it on StuffIt Expander, which makes the folder **AirBeige 1.0**. Open AirBeige from it. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the classic Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Command-Q. **Edit › Preferences…** turns on a log file and chooses where it goes, and sets the sound output delay: type it in milliseconds, or click **Measure…** and follow the steps, with a cable from the sound output port to the sound input port. An amplifier or receiver that processes the sound adds a delay the measurement cannot see; add it by hand.
 
 ## Documentation
 
