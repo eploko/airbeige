@@ -17,8 +17,10 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # python -I leaves the tools' folder out
+import macbinary  # noqa: E402
+
 LIMIT = 32000
-MAC_EPOCH = 2082844800  # seconds from 1904 to 1970
 
 
 def paragraphs(text):
@@ -51,43 +53,18 @@ def rez(data):
     return '\n'.join(lines) + '\n'
 
 
-def crc16(data):
-    """CRC-16/XMODEM, which MacBinary II uses for its header."""
-    crc = 0
-    for byte in data:
-        crc ^= byte << 8
-        for _ in range(8):
-            crc = (crc << 1) ^ 0x1021 if crc & 0x8000 else crc << 1
-            crc &= 0xFFFF
-    return crc
-
-
-def macbinary(title, data, when):
+def document(title, data, when):
     """A SimpleText document (type 'TEXT', creator 'ttxt') holding data, as
-    MacBinary II: a 128-byte header, then the data fork padded to 128."""
-    name = title.encode('mac_roman')
-    if not 0 < len(name) <= 31:
-        sys.exit(f'"{title}" is not a Mac file name of 1 to 31 characters')
-    header = bytearray(128)
-    header[1] = len(name)
-    header[2:2 + len(name)] = name
-    header[65:69] = b'TEXT'
-    header[69:73] = b'ttxt'
-    header[83:87] = len(data).to_bytes(4, 'big')
-    stamp = (when + MAC_EPOCH).to_bytes(4, 'big')
-    header[91:95] = stamp
-    header[95:99] = stamp
-    header[122] = 129  # written for MacBinary II
-    header[123] = 129  # and readable by it
-    header[124:126] = crc16(header[:124]).to_bytes(2, 'big')
-    return bytes(header) + data + bytes(-len(data) % 128)
+    MacBinary II, dated by the newest licence file."""
+    stamp = when + macbinary.MAC_EPOCH
+    return macbinary.write(title, b'TEXT', b'ttxt', data, created=stamp, modified=stamp)
 
 
 def main():
     args = sys.argv[1:]
     if args[:1] == ['--document'] and len(args) >= 4:
         data, when = licences(args[3:])
-        pathlib.Path(args[2]).write_bytes(macbinary(args[1], data, when))
+        pathlib.Path(args[2]).write_bytes(document(args[1], data, when))
     elif len(args) >= 2 and not args[0].startswith('-'):
         data, _ = licences(args[1:])
         pathlib.Path(args[0]).write_text(rez(data), encoding='ascii')

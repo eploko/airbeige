@@ -23,7 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOOL = ROOT / 'tools' / 'licences_to_rez.py'
 sys.dont_write_bytecode = True  # a cached build of the tool could hide an edit made within the same second
 sys.path.insert(0, str(ROOT / 'tools'))
-import licences_to_rez as tool  # noqa: E402
+import macbinary  # noqa: E402
 
 LICENCES = [f'AirBeige={ROOT / "LICENSE"}',
             f'BearSSL={ROOT / "third_party/bearssl/LICENSE.txt"}',
@@ -45,7 +45,7 @@ def run(*args):
     return subprocess.run([sys.executable, '-I', str(TOOL), *args], capture_output=True)
 
 
-check(tool.crc16(b'123456789') == 0x31C3, 'the header CRC is CRC-16/XMODEM (check value 0x31C3)')
+check(macbinary.crc16(b'123456789') == 0x31C3, 'the header CRC is CRC-16/XMODEM (check value 0x31C3)')
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = pathlib.Path(tmp)
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check(header[65:69] == b'TEXT' and header[69:73] == b'ttxt', 'it is a SimpleText document (TEXT, ttxt)')
     check(header[87:91] == bytes(4), 'it has no resource fork')
     check(header[122] == 129 and header[123] == 129, 'it is marked MacBinary II')
-    check(int.from_bytes(header[124:126], 'big') == tool.crc16(header[:124]), 'its header CRC is right')
+    check(int.from_bytes(header[124:126], 'big') == macbinary.crc16(header[:124]), 'its header CRC is right')
     check(len(doc) == 128 + length + (-length % 128), 'its data fork is padded to 128 bytes')
     text = doc[128:128 + length]
     check(text.startswith(b'AirBeige\r\rMIT License') and b'\n' not in text, "it opens with AirBeige's licence, in CR lines")

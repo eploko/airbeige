@@ -13,17 +13,10 @@ Usage: set_bundle_bit.py <file.bin>
 import pathlib
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # python -I leaves the tools' folder out
+from macbinary import crc16  # noqa: E402
+
 HAS_BUNDLE_HIGH_BYTE = 0x20  # kHasBundle = 0x2000
-
-
-def crc16(data):
-    """CRC-16/XMODEM (polynomial 0x1021, initial 0), as MacBinary II uses."""
-    crc = 0
-    for byte in data:
-        crc ^= byte << 8
-        for _ in range(8):
-            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
-    return crc
 
 
 def main():
