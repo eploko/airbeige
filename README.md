@@ -7,7 +7,7 @@ AirBeige turns a PowerPC Mac running Mac OS 9 into an AirPlay speaker. It advert
 ## What it does
 
 - Speaks classic AirPlay ("AirPlay 1", the protocol of the 2004 AirPort Express): it answers the sender's RSA challenge, decrypts the AES-encrypted Apple Lossless stream, decodes it and plays it through the Sound Manager at the moment the sender asks for.
-- Keeps time with the sender, correcting clock drift one frame at a time, and counts the sound hardware's own output delay (measured on the G4), so the sound stays in step with video on the sender.
+- Keeps time with the sender, correcting clock drift one frame at a time, and counts the sound hardware's own output delay (13 ms on the G4 it was measured on; Preferences sets it, and can measure it), so the sound stays in step with video on the sender.
 - Follows the sender's volume control by setting the old Mac's system volume (AirPlay's 0 dB is full volume). When a session ends, it puts the old Mac's own volume back.
 - Asks the sender to resend lost packets.
 
@@ -79,7 +79,7 @@ LaunchAPPL -e tcp --tcp-address <old Mac's address> build/os9/tests/g4/AirBeigeG
 | `AirBeigeG4Loss` | Recovery when one packet in 50 is lost |
 | `AirBeigeG4Stall` | Playback while the event loop is stalled for 10 seconds |
 | `AirBeigeG4Soak` | Two hours of muted playback |
-| `AirBeigeG4Latency` | The sound hardware's output delay, with line out cabled to line in; makes short clicks |
+| `AirBeigeG4Latency` | The sound output delay with line out cabled to line in, directly and through the Measure Output Delay dialog; makes short clicks |
 | `AirBeigeG4Prefs` | The preferences file: key, settings and the log's alias across relaunches, renames and damage |
 | `AirBeigeG4Log` | The log writer: the user's log appended with Mac line ends, test logs emptied |
 | `AirBeigeG4Windows` | Draws every window state and dialog on the old Mac's screen and returns the pixels |
@@ -88,7 +88,7 @@ LaunchAPPL -e tcp --tcp-address <old Mac's address> build/os9/tests/g4/AirBeigeG
 
 ## Running
 
-Copy `AirBeige-1.0.sit.bin` to the old Mac and drop it on StuffIt Expander, which makes the folder **AirBeige 1.0**. Open AirBeige from it. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the old Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Cmd-Q. **Edit › Preferences…** turns on a log file and chooses where it goes.
+Copy `AirBeige-1.0.sit.bin` to the old Mac and drop it on StuffIt Expander, which makes the folder **AirBeige 1.0**. Open AirBeige from it. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the old Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Cmd-Q. **Edit › Preferences…** turns on a log file and chooses where it goes, and sets the sound output delay: type it in milliseconds, or click **Measure…** and follow the steps, with a cable from the sound output port to the sound input port. An amplifier or receiver that processes the sound adds a delay the measurement cannot see; add it by hand.
 
 ## Repository layout
 
