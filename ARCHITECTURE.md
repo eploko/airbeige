@@ -20,7 +20,7 @@ The protocol and the arithmetic, in plain C (and one C++ wrapper), compiled both
 
 - `rtsp.c` and `sdp.c` parse requests and ANNOUNCE bodies in place, as spans into the caller's buffer.
 - `session.c` decides how the receiver answers each request (`ab_session_handle`), and keeps what the session has learnt in `ab_session`: the stream's format, the AES key, the sender's ports, a volume or FLUSH to act on.
-- `airplay_crypto.c` signs the Apple-Challenge, recovers the AES key and decrypts audio, using BearSSL. `airport_key.c` loads the AirPort Express key from PEM and checks it is the right one.
+- `airplay_crypto.c` signs the Apple-Challenge, recovers the AES key and decrypts audio, using BearSSL; `base64.c` handles base64 as AirPlay writes it, without padding. `airport_key.c` loads the AirPort Express key from PEM and checks it is the right one.
 - `clock.c` models the sender's clock from timing exchanges; `timeline.c` turns sync packets into when each RTP timestamp is due (`ab_timeline`); `drift.c` decides when to drop or repeat a frame to stay on schedule.
 - `ring.c` holds decoded audio by RTP timestamp; `resend.c` decides which lost packets to ask for again; `queue.c` carries packets from interrupt time to the event loop.
 - `volume.c` maps AirPlay's decibels to the system volume; `alac_decoder.cpp` wraps Apple's decoder.
