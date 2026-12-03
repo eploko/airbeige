@@ -43,9 +43,9 @@ The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 - `bonjour.c` advertises the `_raop._tcp` service through mDNSResponder; `netinfo.c` finds the address and the hardware address that names the device.
 - `measure.c` measures the output delay by playing clicks into a cable from line out to line in, shaped like `playback.c` so it measures what playback experiences.
 
-**Architecture Invariant:** code that runs in a notifier or the Sound Manager callback never allocates, never calls a Toolbox routine that may move memory, and never logs. Everything it needs is allocated at start-up; anything it learns reaches the event loop through a queue or a variable only it writes.
+**Architecture Invariant:** code that runs in a notifier or the Sound Manager callback never allocates, never calls a Toolbox routine that may move memory, and never logs. Everything it needs is allocated beforehand at task time; anything it learns reaches the event loop through a queue, the ring, or counters it writes.
 
-**Architecture Invariant:** there are no locks. Every structure shared between interrupt time and task time has one writer, the ring and the queues included; the schedule that playback reads is double-buffered (`ab_rtp_schedule`), and `AB_COMPILER_BARRIER` orders the writes. The classic Mac has one CPU, so ordering is all that is needed.
+**Architecture Invariant:** there are no locks. Interrupt-time code and task time share the ring, the queues, the resend state and the schedule, and at any moment each has one writer. The schedule playback reads is double-buffered (`ab_rtp_schedule`). When task time must change what a notifier writes, as a FLUSH clears the ring and the resend state, it first raises a flag the interrupt-time code checks (`gFlushing`); the ring's read position is set by its writer only before the ring is published, and by its reader after. `AB_COMPILER_BARRIER` orders the writes. The one unguarded case is playback's statistics, which task time resets while the callback updates them; a race costs at most one reading. The classic Mac has one CPU, so ordering is all that is needed.
 
 **Architecture Invariant:** RSA runs only at task time, in the event loop: it needs several kilobytes of stack and about 54 ms per operation on the G4.
 
