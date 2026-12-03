@@ -33,7 +33,7 @@ AirBeige is AirPlay for beige boxes: a classic AirPlay receiver that runs on a P
 | Senders | Any classic AirPlay sender. Verified with macOS 27.2.1 (`AirPlay/1005.13.5`); iPhones expected to work, not yet tested |
 | Use case | Music and video at classic AirPlay's ~2 s latency |
 | Volume | The sender's volume sets the G4's system volume, the one the Sound control panel shows. AirPlay's 0 dB is full volume (`0x0100`). The G4's own volume is put back when the session ends (added 2026-12-02) |
-| AirPort Express key | Not in the repository. The build takes a PEM file and generates the key as C arrays in the build directory; a helper script extracts the PEM from a shairport-sync checkout |
+| AirPort Express key | Not in the repository or the application: the user gives it at run time, and it is kept in AirBeige Preferences. Tests and development builds take a PEM file (`AIRBEIGE_KEY_PEM`), compiled as text in the build directory; a helper script extracts it from a shairport-sync checkout |
 | Discovery | Bonjour `_raop._tcp`, named after the G4's File Sharing computer name ("Macintosh" when it is empty) |
 | OS 9 toolchain | Retro68 (PowerPC, CFM) with Universal Interfaces 3.4 |
 | Testing | Portable code with host unit tests; OS 9 code on the real G4 through LaunchAPPLServer |
