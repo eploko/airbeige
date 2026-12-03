@@ -142,10 +142,10 @@ resource 'STR#' (128, "Wording") {
     }
 };
 
-/* About AirBeige: the icon and wording are drawn into item 3. Every edge
+/* About AirBeige: the icon and wording are drawn into item 2. Every edge
    shows 16 pixels from the frame to the nearest ink: the icon's art starts
    8 pixels in and 5 down from its cell, which about.c draws 4 pixels into
-   item 3, and the OK button's outline reaches 6 pixels past its bounds. */
+   item 2, and the OK button's outline reaches 6 pixels past its bounds. */
 resource 'DLOG' (129, "About") {
     { 0, 0, 233, 336 }, dBoxProc, invisible, noGoAway, 0, 129, "", centerMainScreen
 };
