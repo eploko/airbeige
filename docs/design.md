@@ -30,7 +30,7 @@ AirBeige is AirPlay for beige boxes: a classic AirPlay receiver that runs on a P
 |---|---|
 | Classic Mac | Power Mac G4 "Silver Doors" (Mirrored Drive Doors), Mac OS 9.2.2, Open Transport 2.8.3, Sound Manager 3.7.1, 1 GB RAM, wired Ethernet |
 | Route | A classic AirPlay receiver on the G4, chosen 2026-12-02 over a HAL plug-in on the modern Mac (see "Alternatives considered") |
-| Senders | Any classic AirPlay sender. Verified with macOS 27.2.1 (`AirPlay/1005.13.5`); iPhones expected to work, not yet tested |
+| Senders | Any classic AirPlay sender. Verified with macOS 27.2.1 (`AirPlay/1005.13.5`) and an iPhone (`AirPlay/1005`) |
 | Use case | Music and video at classic AirPlay's ~2 s latency |
 | Volume | The sender's volume sets the G4's system volume, the one the Sound control panel shows. AirPlay's 0 dB is full volume (`0x0100`). The G4's own volume is put back when the session ends (added 2026-12-02) |
 | AirPort Express key | Not in the repository or the application: the user gives it at run time, and it is kept in AirBeige Preferences. Tests and development builds take a PEM file (`AIRBEIGE_KEY_PEM`), compiled as text in the build directory; a helper script extracts it from a shairport-sync checkout |
