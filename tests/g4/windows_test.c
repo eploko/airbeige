@@ -5,14 +5,18 @@
 #include <stdio.h>
 #include <string.h>
 #include <Appearance.h>
+#include <ControlDefinitions.h>
 #include <Dialogs.h>
 #include <Events.h>
 #include <Fonts.h>
 #include <Menus.h>
 #include <Menus.h>
 #include <Resources.h>
+#include <Scrap.h>
 #include <Timer.h>
 #include "about.h"
+#include "menus.h"
+#include "modal.h"
 #include "prefs_window.h"
 #include "snapshot.h"
 #include "strings.h"
@@ -52,10 +56,12 @@ static int Find(const char *text, long len, const char *what)
 	return 0;
 }
 
-/* Every titled button leaves room around its label: Platinum buttons draw
-   their rounded ends inside the bounds, so a label needs about 12 pixels
-   clear on each side or it touches them. */
-static void ButtonsFit(DialogRef dialog, const char *name)
+/* Every titled control and every static text leaves room around its label:
+   Platinum buttons draw their rounded ends inside the bounds, so a label
+   needs about 12 pixels clear on each side or it touches them, and a static
+   text needs room to grow in translation. Editable fields are left out:
+   they are sized for what they take. */
+static void LabelsFit(DialogRef dialog, const char *name)
 {
 	short i, n = CountDITL(dialog), worst = 999;
 	char what[128], first[64] = "";
@@ -65,17 +71,24 @@ static void ButtonsFit(DialogRef dialog, const char *name)
 	UseThemeFont(kThemeSystemFont, smSystemScript);
 	for (i = 1; i <= n; i++) {
 		ControlHandle c;
+		Str255 label;
+		Size size = 0;
 		short room;
-		if (GetDialogItemAsControl(dialog, i, &c) != noErr || !(**c).contrlTitle[0]) continue;
-		room = (short)((**c).contrlRect.right - (**c).contrlRect.left - StringWidth((**c).contrlTitle));
+		if (GetDialogItemAsControl(dialog, i, &c) != noErr) continue;
+		memcpy(label, (**c).contrlTitle, (size_t)(**c).contrlTitle[0] + 1);
+		if (!label[0] && GetControlDataSize(c, 0, kControlEditTextTEHandleTag, &size) != noErr
+			&& GetControlDataSize(c, 0, kControlStaticTextTextTag, &size) == noErr && size > 0 && size < 256)
+			GetControlData(c, 0, kControlStaticTextTextTag, size, (Ptr)(label + 1), &size), label[0] = (unsigned char)size;
+		if (!label[0]) continue;
+		room = (short)((**c).contrlRect.right - (**c).contrlRect.left - StringWidth(label));
 		if (room < worst) {
 			worst = room;
-			memcpy(first, (**c).contrlTitle + 1, (**c).contrlTitle[0]);
-			first[(**c).contrlTitle[0]] = 0;
+			memcpy(first, label + 1, label[0]);
+			first[label[0]] = 0;
 		}
 	}
 	SetPort(saved);
-	snprintf(what, sizeof(what), "%s: every button label has 24 pixels to spare (tightest: \"%s\", %d)", name, first, worst);
+	snprintf(what, sizeof(what), "%s: every label has 24 pixels to spare (tightest: \"%s\", %d)", name, first, worst);
 	Check(worst >= 24, what);
 }
 
@@ -155,16 +168,18 @@ static pascal void Watchdog(TMTaskPtr task)
 	Escape();
 }
 
-/* Readies TestEvents for one dialog, with w needing a redraw behind it. */
+/* Readies TestEvents for one dialog, with w (if any) needing a redraw behind it. */
 static void Expect(WindowRef w)
 {
 	static TimerUPP upp;
 	GrafPtr saved;
 	gNulls = gUpdates = gEscaped = 0;
-	GetPort(&saved);
-	SetPort((GrafPtr)w);
-	InvalRect(&w->portRect);
-	SetPort(saved);
+	if (w) {
+		GetPort(&saved);
+		SetPort((GrafPtr)w);
+		InvalRect(&w->portRect);
+		SetPort(saved);
+	}
 	if (!upp) upp = NewTimerUPP(Watchdog);
 	memset(&gWatchdog, 0, sizeof(gWatchdog));
 	gWatchdog.tmAddr = upp;
@@ -258,6 +273,131 @@ static void DialogHelp(DialogRef dialog, short id, const char *name)
 	GetDialogItem(dialog, CountDITL(dialog), &type, &h, &r);
 	snprintf(what, sizeof(what), "%s has Balloon Help", name);
 	Check((type & 0x7F) == kHelpDialogItem && GetResource('hdlg', id) != NULL, what);
+}
+
+/* The output delay's field shows its widest value whole. */
+static void DelayFieldFits(DialogRef prefs)
+{
+	DialogItemType type;
+	Handle h;
+	Rect r;
+	GrafPtr saved;
+	short width;
+	GetDialogItem(prefs, 7, &type, &h, &r);
+	GetPort(&saved);
+	SetPort((GrafPtr)GetDialogPort(prefs));
+	UseThemeFont(kThemeSystemFont, smSystemScript);
+	width = StringWidth((ConstStr255Param)"\p999");
+	SetPort(saved);
+	Check(width + 4 <= r.right - r.left, "Preferences: the output delay's field shows 999 whole");
+}
+
+/* Typing in Preferences' output delay, through the dialog's own loop: keys
+   are posted as the keyboard driver posts them, at set points in the idle
+   time the dialog passes on, and the field is read in between. */
+enum { kPrefsDelayField = 7 };
+static char gTyped[4][8];
+static int gStage, gOkDimmed, gFileDimmed, gEditOn, gStillOpen;
+static char gCut[8];
+
+static void PostKey(unsigned char c, short key, EventModifiers modifiers)
+{
+	EvQElPtr q = NULL;
+	if (PPostEvent(keyDown, ((long)key << 8) | c, &q) == noErr && q) q->evtQModifiers = modifiers | btnState;
+}
+
+static void PutText(const char *s)
+{
+	ZeroScrap();
+	PutScrap((long)strlen(s), 'TEXT', (Ptr)s);
+}
+
+static DialogRef FrontPrefs(void)
+{
+	WindowRef w = FrontWindow();
+	return w && GetWindowKind(w) == kDialogWindowKind ? GetDialogFromWindow(w) : NULL;
+}
+
+static void TypingEvents(const EventRecord *e)
+{
+	DialogRef d;
+	if (e->what != nullEvent) return;
+	gNulls++;
+	d = FrontPrefs();
+	if (!d) return;
+	if (gNulls == 10 && gStage == 0) {
+		/* The whole value is selected when Preferences opens. */
+		PostKey('a', 0x00, 0);
+		PostKey('2', 0x13, 0);
+		PostKey('5', 0x17, 0);
+		PostKey('0', 0x1D, 0);
+		PostKey('7', 0x1A, 0);
+		PostKey(kBackspaceCharCode, 0x33, 0);
+		gStage = 1;
+	} else if (gNulls == 20 && gStage == 1) {
+		ab_modal_field_text(d, kPrefsDelayField, gTyped[0], sizeof(gTyped[0]));
+		PutText("x1");
+		PostKey('v', 0x09, cmdKey);
+		gStage = 2;
+	} else if (gNulls == 30 && gStage == 2) {
+		ab_modal_field_text(d, kPrefsDelayField, gTyped[1], sizeof(gTyped[1]));
+		PutText("9");
+		PostKey('v', 0x09, cmdKey);
+		gStage = 3;
+	} else if (gNulls == 40 && gStage == 3) {
+		MenuHandle file = GetMenuHandle(kFileMenu), edit = GetMenuHandle(kEditMenu);
+		ab_modal_field_text(d, kPrefsDelayField, gTyped[2], sizeof(gTyped[2]));
+		gFileDimmed = file && !((**file).enableFlags & 1);
+		gEditOn = edit && ((**edit).enableFlags & 1);
+		SelectDialogItemText(d, kPrefsDelayField, 0, 32767);
+		PostKey('x', 0x07, cmdKey);
+		gStage = 4;
+	} else if (gNulls == 50 && gStage == 4) {
+		ControlHandle ok;
+		long offset;
+		Handle h = NewHandle(0);
+		ab_modal_field_text(d, kPrefsDelayField, gTyped[3], sizeof(gTyped[3]));
+		if (h) {
+			long len = GetScrap(h, 'TEXT', &offset);
+			if (len > 0 && len < (long)sizeof(gCut)) { memcpy(gCut, *h, (size_t)len); gCut[len] = 0; }
+			DisposeHandle(h);
+		}
+		gOkDimmed = GetDialogItemAsControl(d, 1, &ok) == noErr && (**ok).contrlHilite == 255;
+		PostKey(kReturnCharCode, 0x24, 0);
+		gStage = 5;
+	} else if (gNulls == 60 && gStage == 5) {
+		gStillOpen = 1;
+		gStage = 6;
+		Escape();
+	}
+}
+
+static void TypingInPreferences(void)
+{
+	Handle saved = NewHandle(0);
+	long offset, saved_len = saved ? GetScrap(saved, 'TEXT', &offset) : 0;
+	int result;
+	SetMenuBar(GetNewMBar(128));
+	DrawMenuBar();
+	gStage = 0;
+	gKey = KEY_ESCAPE;
+	Expect(NULL);
+	result = ab_prefs_window_run(TypingEvents);
+	Done();
+	fprintf(gOut, "typed: \"%s\", \"%s\", \"%s\", \"%s\"; cut \"%s\"\n", gTyped[0], gTyped[1], gTyped[2], gTyped[3], gCut);
+	Check(strcmp(gTyped[0], "25") == 0, "the output delay takes digits in place of the selection, refusing a letter and a fourth digit");
+	Check(strcmp(gTyped[1], "25") == 0, "pasting text that is not digits changes nothing");
+	Check(strcmp(gTyped[2], "259") == 0, "pasting digits inserts them");
+	Check(gFileDimmed && gEditOn, "while Preferences is open, the File menu is dimmed and the Edit menu is not");
+	Check(gTyped[3][0] == 0 && strcmp(gCut, "259") == 0, "Command-X cuts the delay to the clipboard");
+	Check(gOkDimmed, "with the delay empty, OK is dimmed");
+	Check(gStillOpen && result == 0, "and Return does not close Preferences");
+	ZeroScrap();
+	if (saved_len > 0) {
+		HLock(saved);
+		PutScrap(saved_len, 'TEXT', *saved);
+	}
+	if (saved) DisposeHandle(saved);
 }
 
 static short Height(WindowRef w)
@@ -436,7 +576,7 @@ int main(void)
 			GetDialogItem(about, 2, &type, &h, &text);
 			GetDialogItem(about, 1, &type, &h, &ok);
 			Check(ok.top - text.bottom >= 16, "the text keeps at least 16 pixels clear of the buttons");
-			ButtonsFit(about, "About");
+			LabelsFit(about, "About");
 			EscapeCloses(about, "About");
 			DialogHelp(about, 129, "About");
 			{
@@ -478,17 +618,18 @@ int main(void)
 		fprintf(gOut, "short path %s\n", path);
 		Check(strchr(path, (char)0xC9) != NULL && TextWidth(path, 0, (short)strlen(path)) <= 60,
 			"a long path is shortened in the middle to fit");
-		prefs = ab_prefs_window_create(1, &file);
+		prefs = ab_prefs_window_create(1, &file, 13);
 		Check(prefs != NULL, "the Preferences dialog opens");
 		if (prefs) {
-			ButtonsFit(prefs, "Preferences");
+			LabelsFit(prefs, "Preferences");
+			DelayFieldFits(prefs);
 			DialogHelp(prefs, 131, "Preferences");
 			Check(ChooseActive(prefs), "with logging on, Choose\xC9 can be clicked");
 			DrawDialog(prefs);
 			Show("preferences", GetDialogWindow(prefs));
 			DisposeDialog(prefs);
 		}
-		prefs = ab_prefs_window_create(0, NULL);
+		prefs = ab_prefs_window_create(0, NULL, 250);
 		if (prefs) {
 			Check(!ChooseActive(prefs), "with logging off, Choose\xC9 is dimmed");
 			DrawDialog(prefs);
@@ -496,6 +637,8 @@ int main(void)
 			DisposeDialog(prefs);
 		}
 	}
+
+	TypingInPreferences();
 
 	fprintf(gOut, gFailures ? "FAILED: %d failures\n" : "PASSED: %d failures\n", gFailures);
 	fclose(gOut);

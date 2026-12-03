@@ -127,6 +127,6 @@ void ab_about_run(ab_modal_events events)
 	DialogRef dialog = ab_about_create();
 	DialogItemIndex item = 0;
 	if (!dialog) return;
-	while (item != kOK) ab_modal_dialog(events, &item);
+	while (item != kOK) ab_modal_dialog(events, 0, NULL, &item);
 	DisposeDialog(dialog);
 }

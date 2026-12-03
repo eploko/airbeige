@@ -107,7 +107,10 @@ resource 'STR#' (128, "Wording") {
 		/* 41-43: what to do, under the key alerts */
 		"The AirPort Express key is a text file starting “BEGIN RSA PRIVATE KEY”. Try another file.";
 		"Try another file.";
-		"Check that the startup disk has free space and isn’t locked; until then AirBeige will ask for the key each time it starts."
+		"Check that the startup disk has free space and isn’t locked; until then AirBeige will ask for the key each time it starts.";
+		/* 44-45: Preferences' output delay */
+		"Sound output delay:";
+		"ms"
 	}
 };
 
@@ -132,25 +135,30 @@ resource 'dlgx' (129) {
 	versionZero { kDialogFlagsUseThemeBackground + kDialogFlagsUseControlHierarchy + kDialogFlagsUseThemeControls }
 };
 
-/* Preferences: the checkbox and Choose… take their titles from 'STR#' 128 at
-   run time; item 4 draws the log file's location as plain text, under the
-   checkbox's title. Every edge shows 16 pixels from the frame to the nearest
-   ink: the checkbox's box starts 5 pixels in and 3 down from its bounds. */
+/* Preferences: the checkbox, Choose… and the output delay's label and unit
+   take their text from 'STR#' 128 at run time; item 4 draws the log file's
+   location as plain text, under the checkbox's title. Every edge shows 16
+   pixels from the frame to the nearest ink: the checkbox's box starts 5
+   pixels in and 3 down from its bounds. The delay's field takes three digits;
+   its frame is drawn 3 pixels outside its bounds. */
 resource 'dlgx' (131) {
 	versionZero { kDialogFlagsUseThemeBackground + kDialogFlagsUseControlHierarchy + kDialogFlagsUseThemeControls }
 };
 
 resource 'DLOG' (131, "Preferences") {
-	{ 0, 0, 137, 372 }, movableDBoxProc, invisible, noGoAway, 0, 131, "", centerMainScreen
+	{ 0, 0, 173, 372 }, movableDBoxProc, invisible, noGoAway, 0, 131, "", centerMainScreen
 };
 
 resource 'DITL' (131, "Preferences") {
 	{
-		{ 95, 280, 115, 350 }, Button { enabled, "OK" };
-		{ 95, 196, 115, 266 }, Button { enabled, "Cancel" };
+		{ 131, 280, 151, 350 }, Button { enabled, "OK" };
+		{ 131, 196, 151, 266 }, Button { enabled, "Cancel" };
 		{ 10, 11, 28, 356 }, CheckBox { enabled, "" };
 		{ 33, 31, 49, 356 }, UserItem { disabled };
 		{ 55, 28, 75, 128 }, Button { enabled, "" };
+		{ 93, 11, 109, 162 }, StaticText { disabled, "" };
+		{ 93, 173, 109, 205 }, EditText { enabled, "" };
+		{ 93, 213, 109, 257 }, StaticText { disabled, "" };
 		{ 0, 0, 0, 0 }, HelpItem { disabled, HMScanhdlg { 131 } }
 	}
 };
@@ -225,12 +233,16 @@ resource 'hdlg' (131, "Preferences") {
 	HelpMgrVersion, 0, hmDefaultOptions, 0, 0,
 	HMSkipItem { },
 	{
-		HMStringItem { { 105, 342 }, { 95, 280, 115, 350 }, "Keeps these settings.", "", "", "" };
-		HMStringItem { { 105, 258 }, { 95, 196, 115, 266 }, "Closes Preferences without changing anything.", "", "", "" };
+		HMStringItem { { 141, 342 }, { 131, 280, 151, 350 }, "Keeps these settings.", "Not available while the output delay is empty. Type a number of milliseconds first.", "", "" };
+		HMStringItem { { 141, 258 }, { 131, 196, 151, 266 }, "Closes Preferences without changing anything.", "", "", "" };
 		HMStringItem { { 19, 20 }, { 10, 11, 28, 356 }, "Turns on the log file: AirBeige writes what it does to the file shown below, which helps find problems.", "",
 			"Turns off the log file.", "" };
 		HMStringItem { { 41, 200 }, { 33, 31, 49, 356 }, "Where the log file goes.", "Where the log file goes.", "", "" };
-		HMStringItem { { 65, 120 }, { 55, 28, 75, 128 }, "Picks where the log file goes.", "Picks where the log file goes. Not available while the log file is off.", "", "" }
+		HMStringItem { { 65, 120 }, { 55, 28, 75, 128 }, "Picks where the log file goes.", "Picks where the log file goes. Not available while the log file is off.", "", "" };
+		HMStringItem { { 101, 150 }, { 93, 11, 109, 162 }, "How long this Mac takes to play a sound once AirBeige hands it over. AirBeige plays that much earlier, so the sound keeps in step with the sender’s picture.",
+			"How long this Mac takes to play a sound once AirBeige hands it over. AirBeige plays that much earlier, so the sound keeps in step with the sender’s picture.", "", "" };
+		HMStringItem { { 101, 196 }, { 93, 173, 109, 205 }, "Type the output delay in milliseconds, from 0 to 999. It takes effect when you click OK, even while a sender is playing.", "", "", "" };
+		HMStringItem { { 101, 236 }, { 93, 213, 109, 257 }, "Milliseconds: thousandths of a second.", "Milliseconds: thousandths of a second.", "", "" }
 	}
 };
 

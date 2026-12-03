@@ -20,6 +20,7 @@
 #include "airport_key.h"
 #include "bonjour.h"
 #include "log.h"
+#include "menus.h"
 #include "modal.h"
 #include "netinfo.h"
 #include "playback.h"
@@ -38,11 +39,6 @@
 #define RTSP_PORT 5000
 static const ab_ports kUdpPorts = { 6000, 6001, 6002 }; /* audio, control, timing */
 
-enum { kAppleMenu = 128, kFileMenu, kEditMenu, kWindowMenu };
-enum { kAboutItem = 1 };
-enum { kOpenKeyItem = 1, kCloseItem = 3, kQuitItem = 5 };
-enum { kPrefsItem = 8 };
-enum { kStatusItem = 1 };
 
 static ab_airport_key gKey;
 static int gHaveKey;
@@ -469,16 +465,26 @@ static void SavePosition(void)
 	ab_prefs_set_settings(&settings);
 }
 
+/* The menus outside dialogs; a dialog dims what does not act on it
+   (modal.c), and the main loop puts them back as soon as it runs again. */
 static void AdjustMenus(void)
 {
 	MenuHandle file = GetMenuHandle(kFileMenu), edit = GetMenuHandle(kEditMenu);
+	MenuHandle window = GetMenuHandle(kWindowMenu);
+	int titles = ((**file).enableFlags & 1) && ((**edit).enableFlags & 1) && ((**window).enableFlags & 1);
 	short i;
+	EnableItem(GetMenuHandle(kAppleMenu), kAboutItem);
 	if (gHaveKey) DisableItem(file, kOpenKeyItem);
 	else EnableItem(file, kOpenKeyItem);
 	if (ab_window_visible()) EnableItem(file, kCloseItem);
 	else DisableItem(file, kCloseItem);
+	EnableItem(file, kQuitItem);
 	for (i = 1; i < kPrefsItem; i++) DisableItem(edit, i);
 	EnableItem(edit, kPrefsItem);
+	EnableItem(file, 0);
+	EnableItem(edit, 0);
+	EnableItem(window, 0);
+	if (!titles) DrawMenuBar();
 }
 
 /* After Preferences: start or stop the user's log at once. Builds that name
@@ -500,6 +506,14 @@ static void ApplyLog(void)
 #endif
 }
 
+/* After Preferences, and at start: playback follows the output delay at once. */
+static void ApplyDelay(void)
+{
+	ab_settings settings;
+	ab_prefs_settings(&settings);
+	ab_playback_set_output_delay((int32_t)settings.output_delay_ms * 1000);
+	ab_log("Output delay: %d ms", settings.output_delay_ms);
+}
 
 static void DoMenuCommand(long choice)
 {
@@ -519,7 +533,10 @@ static void DoMenuCommand(long choice)
 		else if (item == kQuitItem) gQuit = 1;
 		break;
 	case kEditMenu:
-		if (item == kPrefsItem && ab_prefs_window_run(ModalEvents)) ApplyLog();
+		if (item == kPrefsItem && ab_prefs_window_run(ModalEvents)) {
+			ApplyLog();
+			ApplyDelay();
+		}
 		break;
 	case kWindowMenu:
 		if (item == kStatusItem) ab_window_show();
@@ -649,8 +666,7 @@ int main(void)
 	gHaveKey = LoadKey();
 	ab_prefs_settings(&settings);
 	gDetailsOpen = settings.details_open;
-	ab_playback_set_output_delay((int32_t)settings.output_delay_ms * 1000);
-	ab_log("Output delay: %d ms", settings.output_delay_ms);
+	ApplyDelay();
 	CurrentView(&view);
 	if (!ab_window_open(settings.window_top, settings.window_left, &view, KeyFile)) {
 		ab_log("Could not open the window");
@@ -664,6 +680,7 @@ int main(void)
 	start = TickCount();
 #endif
 	while (!gQuit) {
+		AdjustMenus();
 		if (WaitNextEvent(everyEvent, &e, 1, NULL)) HandleEvent(&e);
 		Balloon(e.where);
 #if AIRBEIGE_RUN_SECONDS

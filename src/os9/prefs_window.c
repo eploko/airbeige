@@ -1,7 +1,10 @@
 #include "prefs_window.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <Appearance.h>
+#include <ControlDefinitions.h>
 #include <Controls.h>
 #include <Folders.h>
 #include <Navigation.h>
@@ -10,7 +13,7 @@
 #include "prefs.h"
 #include "strings.h"
 
-enum { kOK = 1, kCancel = 2, kLogBox = 3, kPathArea = 4, kChoose = 5 };
+enum { kOK = 1, kCancel = 2, kLogBox = 3, kPathArea = 4, kChoose = 5, kDelayLabel = 6, kDelayField = 7, kDelayUnit = 8 };
 
 /* The dialog's state between the user's clicks: whether to log, and where,
    the chosen file or else "AirBeige Log" on the desktop. */
@@ -103,6 +106,31 @@ static void SetTitle(DialogRef dialog, DialogItemIndex item, short string)
 	if (GetDialogItemAsControl(dialog, item, &control) == noErr) SetControlTitle(control, p);
 }
 
+static void SetText(DialogRef dialog, DialogItemIndex item, ResType tag, const char *s)
+{
+	ControlHandle control;
+	if (GetDialogItemAsControl(dialog, item, &control) == noErr)
+		SetControlData(control, 0, tag, (Size)strlen(s), (Ptr)s);
+}
+
+int ab_prefs_delay_accepts(const char *text, long len)
+{
+	long i;
+	if (len > 3) return 0;
+	for (i = 0; i < len; i++)
+		if (text[i] < '0' || text[i] > '9') return 0;
+	return 1;
+}
+
+/* OK is dimmed while the delay is empty: there is no value to keep. */
+static void ShowOK(DialogRef dialog)
+{
+	ControlHandle ok;
+	char text[8];
+	ab_modal_field_text(dialog, kDelayField, text, sizeof(text));
+	if (GetDialogItemAsControl(dialog, kOK, &ok) == noErr) HiliteControl(ok, text[0] ? 0 : 255);
+}
+
 static void ShowState(DialogRef dialog)
 {
 	ControlHandle box, choose;
@@ -119,7 +147,7 @@ static void ShowState(DialogRef dialog)
 	SetPort(saved);
 }
 
-DialogRef ab_prefs_window_create(int log_enabled, const FSSpec *file)
+DialogRef ab_prefs_window_create(int log_enabled, const FSSpec *file, short delay_ms)
 {
 	DialogRef dialog = GetNewDialog(131, NULL, (WindowRef)-1);
 	DialogItemType type;
@@ -137,6 +165,13 @@ DialogRef ab_prefs_window_create(int log_enabled, const FSSpec *file)
 	SetWTitle(GetDialogWindow(dialog), title);
 	SetTitle(dialog, kLogBox, kStrPrefsLog);
 	SetTitle(dialog, kChoose, kStrPrefsChoose);
+	ab_string(kStrPrefsDelay, NULL, NULL, s, sizeof(s));
+	SetText(dialog, kDelayLabel, kControlStaticTextTextTag, s);
+	ab_string(kStrPrefsMs, NULL, NULL, s, sizeof(s));
+	SetText(dialog, kDelayUnit, kControlStaticTextTextTag, s);
+	snprintf(s, sizeof(s), "%d", delay_ms);
+	SetText(dialog, kDelayField, kControlEditTextTextTag, s);
+	SelectDialogItemText(dialog, kDelayField, 0, 32767);
 	if (!gDrawUPP) gDrawUPP = NewUserItemUPP(DrawPath);
 	GetDialogItem(dialog, kPathArea, &type, &h, &r);
 	SetDialogItem(dialog, kPathArea, type, (Handle)gDrawUPP, &r);
@@ -188,17 +223,24 @@ int ab_prefs_window_run(ab_modal_events events)
 	DialogItemIndex item = 0;
 
 	ab_prefs_settings(&settings);
-	dialog = ab_prefs_window_create(settings.log_enabled && have, have ? &file : NULL);
+	dialog = ab_prefs_window_create(settings.log_enabled && have, have ? &file : NULL, settings.output_delay_ms);
 	if (!dialog) return 0;
 	while (item != kOK && item != kCancel) {
-		ab_modal_dialog(events, &item);
-		if (item == kChoose) {
+		ab_modal_dialog(events, kDelayField, ab_prefs_delay_accepts, &item);
+		if (item == kDelayField) {
+			ShowOK(dialog);
+		} else if (item == kChoose) {
 			ChooseFile(events);
 			ShowState(dialog);
 		} else if (item == kLogBox) {
 			gEnabled = !gEnabled;
 			ShowState(dialog);
 		}
+	}
+	if (item == kOK) {
+		char text[8];
+		ab_modal_field_text(dialog, kDelayField, text, sizeof(text));
+		settings.output_delay_ms = (short)atoi(text);
 	}
 	DisposeDialog(dialog);
 	if (item == kCancel) return 0;

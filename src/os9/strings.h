@@ -15,7 +15,8 @@ enum {
 	kStrTiming, kStrTimingWithin, kStrPlayingFor, kStrMinutes, kStrDecoding, kStrDecodingTime,
 	kStrSender, kStrAirPlayVersion,
 	kStrVersion, kStrCreditCode, kStrCreditDesign, kStrCreditDesignBy, kStrLicence,
-	kStrErrNotPemHint, kStrErrTryAnother, kStrErrSaveHint
+	kStrErrNotPemHint, kStrErrTryAnother, kStrErrSaveHint,
+	kStrPrefsDelay, kStrPrefsMs
 };
 
 /* The window's balloons: the 'STR#' 129 list in ui.r. */
