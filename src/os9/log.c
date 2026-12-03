@@ -10,7 +10,6 @@ static short gRef;          /* the open log file, or 0 */
 static char gEol;
 static unsigned long gStartTicks;
 
-/* Opens spec for writing, creating it if missing; emptied or appended to. */
 /* The clock starts with the first log of the run and keeps going when the
    log is reopened (logging turned on or off in Preferences). */
 static void StartClock(void)
@@ -18,6 +17,7 @@ static void StartClock(void)
     if (!gStartTicks) gStartTicks = TickCount();
 }
 
+/* Opens spec for writing, creating it if missing; emptied or appended to. */
 static void Open(const FSSpec *spec, int empty, char eol)
 {
     OSErr err;
