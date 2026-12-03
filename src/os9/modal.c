@@ -11,7 +11,15 @@ static NavEventUPP gNav;
 
 static pascal Boolean Filter(DialogRef dialog, EventRecord *e, DialogItemIndex *item)
 {
+	WindowRef w;
 	gEvents(e);
+	/* A movable modal dialog moves by its title bar, anywhere on the desktop;
+	   the click is then spent, so the dialog's loop sees nothing. */
+	if (e->what == mouseDown && FindWindow(e->where, &w) == inDrag && w == GetDialogWindow(dialog)) {
+		DragWindow(w, e->where, &(**GetGrayRgn()).rgnBBox);
+		e->what = nullEvent;
+		return false;
+	}
 	return StdFilterProc(dialog, e, item);
 }
 
