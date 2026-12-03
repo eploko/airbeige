@@ -11,11 +11,11 @@
 enum { kOK = 1, kAcknowledgements = 2, kAboutArea = 3, kLicenceArea = 2 };
 
 /* Baselines below the text area's top: name, tagline and version; the
-   credits; the copyright and licence. */
+   three lines of credits; the copyright and licence. */
 #define LINE 18
 #define PARAGRAPH 26
 #define CREDITS_BASELINE (16 + 2 * LINE + PARAGRAPH)
-#define LEGAL_BASELINE (CREDITS_BASELINE + LINE + PARAGRAPH)
+#define LEGAL_BASELINE (CREDITS_BASELINE + 2 * LINE + PARAGRAPH)
 
 /* The text starts this far into the area, clear of the icon. */
 #define TEXT_LEFT 52
@@ -32,6 +32,7 @@ static const struct {
 	{ kThemeSystemFont, kStrVersion, 16 + 2 * LINE },
 	{ kThemeSystemFont, kStrCreditCode, CREDITS_BASELINE },
 	{ kThemeSystemFont, kStrCreditDesign, CREDITS_BASELINE + LINE },
+	{ kThemeSystemFont, kStrCreditDesignBy, CREDITS_BASELINE + 2 * LINE },
 	{ kThemeSystemFont, kStrAboutCopyright, LEGAL_BASELINE },
 	{ kThemeSystemFont, kStrLicence, LEGAL_BASELINE + LINE }
 };

@@ -98,24 +98,28 @@ resource 'STR#' (128, "Wording") {
 		"^0 µs a packet";
 		"Sender";
 		"AirPlay ^0";
-		/* 37-40: About box */
+		/* 37-41: About box */
 		"Version ^0";
-		"Written by Claude Code";
-		"Directed by Andrey Subbotin";
+		"Code by Claude";
+		"Design, direction and testing";
+		"by Andrey Subbotin";
 		"Free software under the MIT licence"
 	}
 };
 
-/* About AirBeige: the icon and wording are drawn into item 3. */
+/* About AirBeige: the icon and wording are drawn into item 3. Every edge
+   shows 16 pixels from the frame to the nearest ink: the icon's art starts
+   8 pixels in and 5 down from its cell, which about.c draws 4 pixels into
+   item 3, and the OK button's outline reaches 6 pixels past its bounds. */
 resource 'DLOG' (129, "About") {
-	{ 0, 0, 212, 336 }, dBoxProc, invisible, noGoAway, 0, 129, "", centerMainScreen
+	{ 0, 0, 233, 336 }, dBoxProc, invisible, noGoAway, 0, 129, "", centerMainScreen
 };
 
 resource 'DITL' (129, "About") {
 	{
-		{ 178, 250, 198, 320 }, Button { enabled, "OK" };
-		{ 178, 70, 198, 236 }, Button { enabled, "Acknowledgements…" };
-		{ 12, 12, 160, 324 }, UserItem { disabled }
+		{ 191, 244, 211, 314 }, Button { enabled, "OK" };
+		{ 191, 64, 211, 230 }, Button { enabled, "Acknowledgements…" };
+		{ 7, 4, 173, 320 }, UserItem { disabled }
 	}
 };
 
