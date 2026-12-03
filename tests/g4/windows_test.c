@@ -166,6 +166,33 @@ static void Done(void)
 	RmvTime((QElemPtr)&gWatchdog);
 }
 
+/* Whether a key closes dialog with OK, as ModalDialog would see it: every
+   loop that runs a dialog hands keys to the standard filter. Key events
+   carry btnState while the mouse button is up. */
+static int ClosesWith(DialogRef dialog, unsigned char c, short key, EventModifiers modifiers)
+{
+	EventRecord e;
+	DialogItemIndex item = 0;
+	memset(&e, 0, sizeof(e));
+	e.what = keyDown;
+	e.message = ((long)key << 8) | c;
+	e.modifiers = modifiers | btnState;
+	e.when = TickCount();
+	return StdFilterProc(dialog, &e, &item) && item == 1;
+}
+
+/* Escape and Command-period close a box that has only OK, which loses nothing.
+   The period is the keypad's: the filter reads the character the key makes,
+   and the main keyboard's period key is not "." in every layout. */
+static void EscapeCloses(DialogRef dialog, const char *name)
+{
+	char what[96];
+	snprintf(what, sizeof(what), "Escape closes %s", name);
+	Check(ClosesWith(dialog, 0x1B, 0x35, 0), what);
+	snprintf(what, sizeof(what), "Command-period closes %s", name);
+	Check(ClosesWith(dialog, '.', 0x41, cmdKey), what);
+}
+
 static short Height(WindowRef w)
 {
 	return (short)(w->portRect.bottom - w->portRect.top);
@@ -281,6 +308,7 @@ int main(void)
 			GetDialogItem(about, 1, &type, &h, &ok);
 			Check(ok.top - text.bottom >= 16, "the text keeps at least 16 pixels clear of the buttons");
 			ButtonsFit(about, "About");
+			EscapeCloses(about, "About");
 			{
 				/* Each line drawn beside the icon must fit its text area with
 				   room to grow, as button labels must: nothing stops an
@@ -306,6 +334,7 @@ int main(void)
 		Check(licences != NULL, "the Acknowledgements window opens");
 		if (licences) {
 			ButtonsFit(licences, "Acknowledgements");
+			EscapeCloses(licences, "Acknowledgements");
 			DrawDialog(licences);
 			Show("acknowledgements", GetDialogWindow(licences));
 			DisposeDialog(licences);

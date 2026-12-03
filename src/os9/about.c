@@ -119,6 +119,7 @@ DialogRef ab_about_create(void)
 	GetDialogItem(dialog, kAboutArea, &type, &h, &r);
 	SetDialogItem(dialog, kAboutArea, type, (Handle)gDrawUPP, &r);
 	SetDialogDefaultItem(dialog, kOK);
+	SetDialogCancelItem(dialog, kOK); /* Escape and Command-period too: OK loses nothing */
 	ShowWindow(GetDialogWindow(dialog));
 	return dialog;
 }
@@ -137,6 +138,7 @@ DialogRef ab_acknowledgements_create(void)
 	if (GetDialogItemAsControl(dialog, kLicenceArea, &box) == noErr)
 		SetControlData(box, kControlEntireControl, kControlScrollTextBoxContentsTag, sizeof(text_id), &text_id);
 	SetDialogDefaultItem(dialog, kOK);
+	SetDialogCancelItem(dialog, kOK);
 	ShowWindow(GetDialogWindow(dialog));
 	return dialog;
 }
