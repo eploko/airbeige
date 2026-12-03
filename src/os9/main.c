@@ -443,9 +443,8 @@ static void ModalEvents(const EventRecord *e)
     else if (e->what == updateEvt && ab_window_is((WindowRef)e->message)) ab_window_update();
 }
 
-/* Balloon Help for the window, whose parts AirBeige draws itself: while
-   Show Balloons is on, the balloon for the part under the pointer. Menus
-   and dialogs show theirs from their help resources. */
+/* Keeps the window's position in the preferences file, so it opens there
+   next time. */
 static void SavePosition(void)
 {
     ab_settings settings;
