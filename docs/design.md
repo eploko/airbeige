@@ -121,7 +121,7 @@ Third-party code is vendored as git subtrees with upstream history, so local cha
 2. **The Sound Manager's output latency** below our buffers is measured (plan step 6): 13.27 ms on the Mirrored Drive Doors G4, the same in every run to within 9 µs. The Sound Manager cannot report it there: `siOutputLatency` (`'olte'`) returns −32767 both from the channel and from the output device. Other Macs will differ, so the delay is a setting that Preferences can measure. The measurement includes the input's own delay, so a Mac with a slow input path will play early by that much; other Macs' input names and whether their internal speaker plays with a cable in the line out have not been seen.
 3. **G4 performance** is measured: ALAC decoding plus AES takes 121 µs per 352-frame packet on average and 423 µs at worst, at notifier time (plan step 5). The crypto is measured (plan step 2): 54 ms per RSA operation, two per session at task time, and 36 µs of AES per packet, in an optimised build. Unoptimised, RSA took 468 ms, so builds default to Release.
 4. **Stalled event loop** delays RTSP replies. A sender might drop the session if a reply is very late.
-5. **Sync packet rate and the latency macOS uses** are not yet observed.
+5. **The sync packet rate of real senders** is not yet measured. The latency macOS uses is observed: its sync packets imply 77,175 frames, which with the fixed offset of 11,025 make 88,200 (2 s), as the host tests reproduce.
 6. **Apple may drop classic AirPlay** from its senders. There is no mitigation short of AirPlay 2, which is out of scope.
 
 ## Plan
