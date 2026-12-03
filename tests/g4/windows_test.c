@@ -1,7 +1,10 @@
-/* Draws AirBeige's window in each of its states on the G4's screen and sends
-   back what the screen shows (tests/g4/snapshot.c), so the drawing can be
-   checked without being in front of the G4. Also checks the window's sizes
-   follow its states. Reports to "out". */
+/* Draws AirBeige's window, dialogs and alerts in each of their states on the
+   G4's screen and sends back what the screen shows (tests/g4/snapshot.c), so
+   the drawing can be checked without being in front of the G4. Also checks
+   the window's sizes follow its states, margins and text fit, the menus'
+   enabling, typing and pasting in Preferences, that dialogs pass idle time
+   on, the built-in licences, and Balloon Help through the real Help Manager.
+   Reports to "out". */
 #include <stdio.h>
 #include <string.h>
 #include <Appearance.h>

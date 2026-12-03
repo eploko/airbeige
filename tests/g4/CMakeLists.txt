@@ -98,7 +98,8 @@ add_application(AirBeigeG4Log CONSOLE
 target_include_directories(AirBeigeG4Log PRIVATE "${CMAKE_SOURCE_DIR}/src/os9")
 target_compile_options(AirBeigeG4Log PRIVATE -Wall -Wextra -Werror)
 
-# The window in each state, drawn on the G4 and sent back as pixels.
+# The window, dialogs and alerts in each state, drawn on the G4, measured and
+# sent back as pixels, with their menus and Balloon Help checked.
 include("${CMAKE_SOURCE_DIR}/src/os9/resources.cmake")
 airbeige_ui_resources(G4_UI_RESOURCES)
 add_application(AirBeigeG4Windows
