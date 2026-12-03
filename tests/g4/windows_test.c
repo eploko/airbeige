@@ -12,7 +12,6 @@
 #include <Fonts.h>
 #include <LowMem.h>
 #include <Menus.h>
-#include <Menus.h>
 #include <Resources.h>
 #include <Scrap.h>
 #include <Timer.h>
