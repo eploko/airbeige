@@ -5,3 +5,5 @@ MPW-GM.img*
 
 # Build output
 /build/
+# The AirPort Express key, extracted for tests and development builds
+*.pem
