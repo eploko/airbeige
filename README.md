@@ -68,7 +68,7 @@ The application is `build/os9/src/os9/AirBeige.bin` (MacBinary; StuffIt Expander
 
 Two cache variables help testing: `AIRBEIGE_LOG_FILE` makes AirBeige always write its log to that file next to the application (empty by default, when the log follows Preferences), and `AIRBEIGE_RUN_SECONDS` quits after that many seconds (default 0: run until Cmd-Q).
 
-**Tests on the classic Mac** run through Retro68's LaunchAPPL, with LaunchAPPLServer running there and accepting TCP connections. Results come back in the log. For example:
+**Tests on the classic Mac** run through Retro68's LaunchAPPL, with LaunchAPPLServer running there and accepting TCP connections. Results come back in a file named `out`, which LaunchAPPL prints. For example:
 
 ```
 LaunchAPPL -e tcp --tcp-address <classic Mac's address> build/os9/tests/g4/AirBeigeG4Tests.bin
