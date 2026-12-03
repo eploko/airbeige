@@ -94,17 +94,12 @@ LaunchAPPL -e tcp --tcp-address <old Mac's address> build/os9/tests/g4/AirBeigeG
 
 Copy `AirBeige-1.0.sit.bin` to the old Mac and drop it on StuffIt Expander, which makes the folder **AirBeige 1.0**. Open AirBeige from it. The first time, its window asks for the AirPort Express key: drop the PEM file on it, or click **Choose File…**. AirBeige keeps the key in **AirBeige Preferences** in the System Folder's Preferences folder; to make it ask again, throw that file away. From then on the window shows the receiver's status. On the sender, choose the old Mac's name as the output. Closing the window leaves AirBeige running (**Window › AirBeige Status** brings it back); quit with Cmd-Q. **Edit › Preferences…** turns on a log file and chooses where it goes, and sets the sound output delay: type it in milliseconds, or click **Measure…** and follow the steps, with a cable from the sound output port to the sound input port. An amplifier or receiver that processes the sound adds a delay the measurement cannot see; add it by hand.
 
-## Repository layout
+## Documentation
 
-| Path | Contents |
-|---|---|
-| `src/core` | Portable C: the protocol, crypto wrappers, clock and timeline, drift, volume, the packet ring |
-| `src/os9` | The Mac OS 9 application: Open Transport, Bonjour, the Sound Manager |
-| `tests` | Host tests, with test vectors captured from macOS 27 |
-| `tests/g4` | Tests and measurements that run on the old Mac |
-| `tools` | Key extraction and generation, and the RTSP probe |
-| `third_party` | Vendored code, as git subtrees |
-| `docs/design.md` | The design, decisions, plan and results |
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the code is organised, where to find things, and the rules the code keeps.
+- [docs/design.md](docs/design.md): the design, the decisions behind it, the plan and the measurements.
+- [CONTRIBUTING.md](CONTRIBUTING.md): reporting problems, proposing changes, licensing and tests.
+- [screenshots/](screenshots/): the windows and dialogs, as the old Mac draws them.
 
 ## Licence
 
