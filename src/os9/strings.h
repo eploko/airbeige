@@ -22,7 +22,8 @@ enum {
     kStrMeasuring, kStrMeasureTimeLeft, kStrMeasureStop,
     kStrMeasureResult, kStrMeasureHeard, kStrMeasureRough, kStrMeasureUse, kStrMeasureAgain,
     kStrMeasureNotHeard, kStrMeasureNotHeardHint, kStrMeasureNoInput, kStrMeasureTypeIt, kStrMeasureNoFormat,
-    kStrMeasureNoMemory, kStrMeasureNoMemoryHint, kStrMeasureFailed, kStrMeasureFailedHint, kStrOK
+    kStrMeasureNoMemory, kStrMeasureNoMemoryHint, kStrMeasureFailed, kStrMeasureFailedHint, kStrOK,
+    kStrPrefsFileName
 };
 
 /* The window's balloons: the 'STR#' 129 list in ui.r. */

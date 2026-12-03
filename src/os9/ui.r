@@ -136,7 +136,9 @@ resource 'STR#' (128, "Wording") {
         "Quit another application, then measure again.";
         "AirBeige couldn’t play or record sound (error ^0).";
         "Quit any other application that plays or records sound, then measure again.";
-        "OK"
+        "OK";
+        /* 71: the preferences file's name, in the Preferences folder */
+        "AirBeige Preferences"
     }
 };
 

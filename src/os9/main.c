@@ -77,7 +77,11 @@ static void StartLog(void)
     ab_settings settings;
     FSSpec spec;
 #endif
-    gPrefsErr = ab_prefs_init("AirBeige Preferences");
+    {
+        char name[64];
+        ab_string(kStrPrefsFileName, NULL, NULL, name, sizeof(name));
+        gPrefsErr = ab_prefs_init(name);
+    }
 #ifdef AIRBEIGE_LOG_FILE
     ab_log_open(AIRBEIGE_LOG_FILE);
 #else
@@ -263,6 +267,8 @@ static void ComputerName(char *out, size_t cap)
     StringHandle h = GetString(-16413);
     out[0] = 0;
     if (h && **h) CName(*h, out, cap);
+    /* mDNSResponder's Mac OS 9 layer falls back to the same literal for the
+       Bonjour name, so this one stays in C, not in ui.r: the two must match. */
     if (!out[0]) snprintf(out, cap, "Macintosh");
 }
 
