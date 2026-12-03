@@ -8,7 +8,7 @@
 
 /* For tests and development builds: a fresh file of that name in the
    application's folder, emptied first, with LF line ends (what LaunchAPPL
-   reads back as "out"). NULL: the console only. */
+   reads back as "out"). NULL: no log file, and lines go nowhere. */
 void ab_log_open(const char *file_name);
 
 /* The user's log, chosen in Preferences: created if missing as a SimpleText
