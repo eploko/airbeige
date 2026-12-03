@@ -1,6 +1,7 @@
 # The generated resources AirBeige's interface needs: the wording and menus
 # (ui.r, turned into Mac Roman escapes), the icon family (from icons/) and
-# the licences shown in Acknowledgements.
+# the licences, kept inside the application so their notices travel with
+# every copy of it.
 # Each directory that builds an application with them gets its own copies,
 # since CMake only tracks generated files within one directory.
 function(airbeige_ui_resources out_var)

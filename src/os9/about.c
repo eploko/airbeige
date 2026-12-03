@@ -2,13 +2,11 @@
 
 #include <string.h>
 #include <Appearance.h>
-#include <ControlDefinitions.h>
-#include <Controls.h>
 #include <Icons.h>
 #include <Resources.h>
 #include "strings.h"
 
-enum { kOK = 1, kAcknowledgements = 2, kAboutArea = 3, kLicenceArea = 2 };
+enum { kOK = 1, kAboutArea = 2 };
 
 /* Baselines below the text area's top: name, tagline and version; the
    three lines of credits; the copyright and licence. */
@@ -124,40 +122,11 @@ DialogRef ab_about_create(void)
 	return dialog;
 }
 
-DialogRef ab_acknowledgements_create(void)
-{
-	DialogRef dialog = GetNewDialog(130, NULL, (WindowRef)-1);
-	Str255 title;
-	char s[64];
-	SInt16 text_id = 128;
-	ControlHandle box;
-	if (!dialog) return NULL;
-	ab_string(kStrTitleAck, NULL, NULL, s, sizeof(s));
-	ab_pstring(s, title);
-	SetWTitle(GetDialogWindow(dialog), title);
-	if (GetDialogItemAsControl(dialog, kLicenceArea, &box) == noErr)
-		SetControlData(box, kControlEntireControl, kControlScrollTextBoxContentsTag, sizeof(text_id), &text_id);
-	SetDialogDefaultItem(dialog, kOK);
-	SetDialogCancelItem(dialog, kOK);
-	ShowWindow(GetDialogWindow(dialog));
-	return dialog;
-}
-
-static void Run(DialogRef dialog, int about, ab_modal_events events)
-{
-	DialogItemIndex item = 0;
-	if (!dialog) return;
-	while (item != kOK) {
-		ab_modal_dialog(events, &item);
-		if (about && item == kAcknowledgements) {
-			DialogRef licences = ab_acknowledgements_create();
-			Run(licences, 0, events);
-		}
-	}
-	DisposeDialog(dialog);
-}
-
 void ab_about_run(ab_modal_events events)
 {
-	Run(ab_about_create(), 1, events);
+	DialogRef dialog = ab_about_create();
+	DialogItemIndex item = 0;
+	if (!dialog) return;
+	while (item != kOK) ab_modal_dialog(events, &item);
+	DisposeDialog(dialog);
 }

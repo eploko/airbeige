@@ -426,14 +426,14 @@ int main(void)
 	}
 
 	{
-		DialogRef about = ab_about_create(), licences;
+		DialogRef about = ab_about_create();
 		Handle text = GetResource('TEXT', 128);
 		Check(about != NULL, "the About box opens");
 		if (about) {
 			DialogItemType type;
 			Handle h;
 			Rect ok, text;
-			GetDialogItem(about, 3, &type, &h, &text);
+			GetDialogItem(about, 2, &type, &h, &text);
 			GetDialogItem(about, 1, &type, &h, &ok);
 			Check(ok.top - text.bottom >= 16, "the text keeps at least 16 pixels clear of the buttons");
 			ButtonsFit(about, "About");
@@ -452,6 +452,8 @@ int main(void)
 			Show("about", GetDialogWindow(about));
 			DisposeDialog(about);
 		}
+		/* The licences travel inside every copy of the application, as the MIT
+		   licence asks of its notice, besides the document shipped with it. */
 		Check(text && GetHandleSize(text) > 9000 && memcmp(*text, "AirBeige", 8) == 0,
 			"the licences are built in, starting with AirBeige's own");
 		if (text) {
@@ -459,16 +461,6 @@ int main(void)
 			Check(Find(*text, GetHandleSize(text), "BearSSL") && Find(*text, GetHandleSize(text), "Apple Lossless Audio Codec")
 				&& Find(*text, GetHandleSize(text), "mDNSResponder"), "and include BearSSL's, ALAC's and mDNSResponder's");
 			HUnlock(text);
-		}
-		licences = ab_acknowledgements_create();
-		Check(licences != NULL, "the Acknowledgements window opens");
-		if (licences) {
-			ButtonsFit(licences, "Acknowledgements");
-			EscapeCloses(licences, "Acknowledgements");
-			DialogHelp(licences, 130, "Acknowledgements");
-			DrawDialog(licences);
-			Show("acknowledgements", GetDialogWindow(licences));
-			DisposeDialog(licences);
 		}
 	}
 

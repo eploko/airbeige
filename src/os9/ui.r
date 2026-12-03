@@ -72,19 +72,18 @@ resource 'STR#' (128, "Wording") {
 		"Connected to ^0";
 		"Playing from ^0";
 		"No network. Check the TCP/IP control panel.";
-		/* 14-16: window titles */
+		/* 14-15: window titles */
 		"AirBeige";
 		"AirBeige Preferences";
-		"Acknowledgements";
-		/* 17-18: About box */
+		/* 16-17: About box */
 		"AirPlay capability for beige boxes";
 		"© 2026 Andrey Subbotin";
-		/* 19-22: Preferences */
+		/* 18-21: Preferences */
 		"Write a log file to:";
 		"Choose…";
 		"AirBeige Log";
 		"Save the AirBeige log as:";
-		/* 23-36: the status window's volume and Details */
+		/* 22-35: the status window's volume and Details */
 		"Volume ^0 dB";
 		"Details";
 		"Address";
@@ -99,13 +98,13 @@ resource 'STR#' (128, "Wording") {
 		"^0 µs a packet";
 		"Sender";
 		"AirPlay ^0";
-		/* 37-41: About box */
+		/* 36-40: About box */
 		"Version ^0";
 		"Code by Claude";
 		"Design, direction and testing";
 		"by Andrey Subbotin";
 		"Free software under the MIT licence";
-		/* 42-44: what to do, under the key alerts */
+		/* 41-43: what to do, under the key alerts */
 		"The AirPort Express key is a text file starting “BEGIN RSA PRIVATE KEY”. Try another file.";
 		"Try another file.";
 		"Check that the startup disk has free space and isn’t locked; until then AirBeige will ask for the key each time it starts."
@@ -123,41 +122,14 @@ resource 'DLOG' (129, "About") {
 resource 'DITL' (129, "About") {
 	{
 		{ 191, 244, 211, 314 }, Button { enabled, "OK" };
-		{ 191, 64, 211, 230 }, Button { enabled, "Acknowledgements…" };
 		{ 7, 4, 173, 320 }, UserItem { disabled };
 		{ 0, 0, 0, 0 }, HelpItem { disabled, HMScanhdlg { 129 } }
 	}
 };
 
-/* Both dialogs draw with the Platinum background and an embedding control
-   hierarchy, which the scrolling text box (it holds a scroll bar) needs. */
+/* The dialogs draw with the Platinum background and Appearance's controls. */
 resource 'dlgx' (129) {
 	versionZero { kDialogFlagsUseThemeBackground + kDialogFlagsUseControlHierarchy + kDialogFlagsUseThemeControls }
-};
-
-resource 'dlgx' (130) {
-	versionZero { kDialogFlagsUseThemeBackground + kDialogFlagsUseControlHierarchy + kDialogFlagsUseThemeControls }
-};
-
-/* Acknowledgements: item 2 is Appearance's scrolling text box (procID 432,
-   kControlScrollTextBoxProc), its value the 'TEXT' resource it shows. As a
-   dialog item, ModalDialog tracks its scroll bar. Every edge shows 16
-   pixels from the frame to the nearest ink: the box draws 1 pixel inside
-   its bounds at the top and left and its scroll bar 4 outside at the right. */
-resource 'CNTL' (130, "Licences") {
-	{ 15, 15, 296, 441 }, 128, visible, 0, 0, 432, 0, ""
-};
-
-resource 'DLOG' (130, "Acknowledgements") {
-	{ 0, 0, 352, 462 }, movableDBoxProc, invisible, noGoAway, 0, 130, "", centerMainScreen
-};
-
-resource 'DITL' (130, "Acknowledgements") {
-	{
-		{ 310, 370, 330, 440 }, Button { enabled, "OK" };
-		{ 15, 15, 296, 441 }, Control { enabled, 130 };
-		{ 0, 0, 0, 0 }, HelpItem { disabled, HMScanhdlg { 130 } }
-	}
 };
 
 /* Preferences: the checkbox and Choose… take their titles from 'STR#' 128 at
@@ -245,17 +217,7 @@ resource 'hdlg' (129, "About") {
 	HMSkipItem { },
 	{
 		HMStringItem { { 201, 306 }, { 191, 244, 211, 314 }, "Closes this box.", "", "", "" };
-		HMStringItem { { 201, 222 }, { 191, 64, 211, 230 }, "Shows the licences of AirBeige and of the code it includes.", "", "", "" };
 		HMStringItem { { 40, 200 }, { 7, 4, 173, 320 }, "AirBeige’s name, version, credits and licence.", "AirBeige’s name, version, credits and licence.", "", "" }
-	}
-};
-
-resource 'hdlg' (130, "Acknowledgements") {
-	HelpMgrVersion, 0, hmDefaultOptions, 0, 0,
-	HMSkipItem { },
-	{
-		HMStringItem { { 320, 432 }, { 310, 370, 330, 440 }, "Closes this window.", "", "", "" };
-		HMStringItem { { 150, 420 }, { 15, 15, 296, 441 }, "The licences of AirBeige and of the code it includes. Scroll to read them all.", "", "", "" }
 	}
 };
 

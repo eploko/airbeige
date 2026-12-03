@@ -8,7 +8,7 @@ enum {
 	kStrFirstIntro = 1, kStrFirstDrop, kStrFirstHint, kStrFirstButton,
 	kStrErrNotPem, kStrErrWrongKey, kStrErrRead, kStrErrSave,
 	kStrStarting, kStrReady, kStrConnected, kStrPlaying, kStrNoNetwork,
-	kStrTitleMain, kStrTitlePrefs, kStrTitleAck,
+	kStrTitleMain, kStrTitlePrefs,
 	kStrAboutTag, kStrAboutCopyright,
 	kStrPrefsLog, kStrPrefsChoose, kStrPrefsDefaultName, kStrPrefsSavePrompt,
 	kStrVolume, kStrDetails, kStrAddress, kStrPackets, kStrPacketsLate, kStrPacketsLost,

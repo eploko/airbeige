@@ -3,8 +3,8 @@
 #include <string.h>
 #include "strings.h"
 
-/* The handler of the innermost loop running now: an About box can open
-   Acknowledgements over itself, so each call restores the one it replaced. */
+/* The handler of the innermost loop running now: a loop can run inside
+   another (an alert over a dialog), so each call restores the one it replaced. */
 static ab_modal_events gEvents;
 static ModalFilterUPP gFilter;
 static NavEventUPP gNav;
