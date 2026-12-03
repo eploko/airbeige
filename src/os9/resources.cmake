@@ -1,10 +1,3 @@
-# The generated resources AirBeige's interface needs: the menus, dialogs,
-# wording and Balloon Help (ui.r, turned into Mac Roman escapes), the icon family (from icons/) and
-# the licences, kept inside the application so their notices travel with
-# every copy of it.
-# Each directory that builds an application with them gets its own copies,
-# since CMake only tracks generated files within one directory.
-
 # The licences of the code in AirBeige, each under its component's name: built
 # into the application, and shipped beside it as "AirBeige Acknowledgements".
 set(AIRBEIGE_LICENCES
@@ -20,6 +13,12 @@ set(AIRBEIGE_LICENCE_FILES
     "${CMAKE_SOURCE_DIR}/third_party/mdnsresponder/LICENSE"
     "${CMAKE_SOURCE_DIR}/third_party/notices/mDNSResponder-MD5.txt")
 
+# The generated resources AirBeige's interface needs: the menus, dialogs,
+# wording and Balloon Help (ui.r, turned into Mac Roman escapes), the icon family (from icons/) and
+# the licences, kept inside the application so their notices travel with
+# every copy of it.
+# Each directory that builds an application with them gets its own copies,
+# since CMake only tracks generated files within one directory.
 function(airbeige_ui_resources out_var)
     set(os9 "${CMAKE_SOURCE_DIR}/src/os9")
     set(ui_r "${CMAKE_CURRENT_BINARY_DIR}/ui.r")
