@@ -14,8 +14,9 @@
 #include "strings.h"
 
 /* 16 pixels from the frame to the nearest ink on every side, as in every
-   AirBeige window. */
-#define WIDTH 344
+   AirBeige window. 376 wide so the longest lines in use fit with 24 pixels
+   to spare (ab_window_spare): "No network…" and a long session's Packets. */
+#define WIDTH 376
 #define MARGIN 16
 #define WELL_TOP 54
 #define WELL_HEIGHT 104
@@ -25,7 +26,7 @@
 #define VOLUME_HEIGHT 34
 #define TRIANGLE_HEIGHT 20
 #define ROW_HEIGHT 16
-#define VALUE_LEFT 118
+#define VALUE_LEFT 125
 
 static WindowRef gWindow;
 /* The volume meter is Appearance's relevance bar: a level, in the theme's
@@ -109,6 +110,74 @@ static void Colour(unsigned short r, unsigned short g, unsigned short b)
 	RGBForeColor(&c);
 }
 
+/* One line of text in the window, as drawn and as measured: its font, its
+   text, the space it may fill (centred in it, or from its left), and its
+   baseline. Details labels are drawn in dark grey. */
+typedef struct {
+	ThemeFontID font;
+	const char *text;
+	short left, right, baseline;
+	int centred, label;
+} TextLine;
+
+#define TEXT_LEFT (MARGIN + 44) /* beside the status icon */
+#define LAMP_WIDTH 15
+#define MAX_LINES (4 + 2 * AB_VIEW_ROWS)
+
+static void Add(TextLine *line, ThemeFontID font, const char *text, short left, short right, short baseline, int centred, int label)
+{
+	line->font = font;
+	line->text = text;
+	line->left = left;
+	line->right = right;
+	line->baseline = baseline;
+	line->centred = centred;
+	line->label = label;
+}
+
+/* The lines the current view draws, into out; returns how many. */
+static short Lines(TextLine *out)
+{
+	static char drop[64], hint[96], details[32];
+	short n = 0, i;
+	if (gView.mode == AB_VIEW_KEY) {
+		ab_string(kStrFirstDrop, NULL, NULL, drop, sizeof(drop));
+		ab_string(kStrFirstHint, NULL, NULL, hint, sizeof(hint));
+		Add(&out[n++], kThemeEmphasizedSystemFont, drop, MARGIN, WIDTH - MARGIN, WELL_TOP + 66, 1, 0);
+		Add(&out[n++], kThemeSmallSystemFont, hint, MARGIN, WIDTH - MARGIN, WELL_TOP + 84, 1, 0);
+		return n;
+	}
+	Add(&out[n++], kThemeEmphasizedSystemFont, gView.name, TEXT_LEFT, WIDTH - MARGIN, 27, 0, 0);
+	Add(&out[n++], kThemeSystemFont, gView.status,
+		(short)(TEXT_LEFT + (gView.lamp != AB_LAMP_NONE ? LAMP_WIDTH : 0)), WIDTH - MARGIN, 44, 0, 0);
+	if (gView.volume[0])
+		Add(&out[n++], kThemeSystemFont, gView.volume, TEXT_LEFT, WIDTH - MARGIN, (short)(VolumeTop() + 12), 0, 0);
+	ab_string(kStrDetails, NULL, NULL, details, sizeof(details));
+	Add(&out[n++], kThemeSystemFont, details, MARGIN + 18, WIDTH - MARGIN, (short)(TriangleTop(&gView) + 13), 0, 0);
+	if (gView.details_open) {
+		for (i = 0; i < gView.rows; i++) {
+			short baseline = (short)(TriangleTop(&gView) + TRIANGLE_HEIGHT + 12 + i * ROW_HEIGHT);
+			Add(&out[n++], kThemeSystemFont, gView.label[i], MARGIN + 18, VALUE_LEFT, baseline, 0, 1);
+			Add(&out[n++], kThemeSystemFont, gView.value[i], VALUE_LEFT, WIDTH - MARGIN, baseline, 0, 0);
+		}
+	}
+	return n;
+}
+
+static void DrawLines(void)
+{
+	TextLine lines[MAX_LINES];
+	short n = Lines(lines), i;
+	for (i = 0; i < n; i++) {
+		UseThemeFont(lines[i].font, smSystemScript);
+		if (lines[i].label) Colour(0x3333, 0x3333, 0x3333);
+		if (lines[i].centred) Centred(lines[i].text, (short)((lines[i].left + lines[i].right) / 2), lines[i].baseline);
+		else Text(lines[i].text, lines[i].left, lines[i].baseline);
+		Colour(0, 0, 0);
+	}
+	UseThemeFont(kThemeSystemFont, smSystemScript);
+}
+
 static void DrawKey(void)
 {
 	char s[256];
@@ -134,52 +203,60 @@ static void DrawKey(void)
 		PlotIconRef(&icon, kAlignNone, kTransformNone, kIconServicesNormalUsageFlag, doc);
 		ReleaseIconRef(doc);
 	}
-	UseThemeFont(kThemeEmphasizedSystemFont, smSystemScript);
-	ab_string(kStrFirstDrop, NULL, NULL, s, sizeof(s));
-	Centred(s, WIDTH / 2, WELL_TOP + 66);
-	UseThemeFont(kThemeSmallSystemFont, smSystemScript);
-	ab_string(kStrFirstHint, NULL, NULL, s, sizeof(s));
-	Centred(s, WIDTH / 2, WELL_TOP + 84);
+	DrawLines();
 }
 
 static void DrawStatus(void)
 {
 	Rect icon, lamp;
-	short x = MARGIN + 32 + 12;
 	/* The icon's art starts 5 pixels into its cell: its ink lines up with the margin. */
 	SetRect(&icon, MARGIN - 5, 14, MARGIN + 27, 46);
 	PlotIconID(&icon, kAlignNone, kTransformNone, 128);
-	UseThemeFont(kThemeEmphasizedSystemFont, smSystemScript);
-	Text(gView.name, x, 27);
-	UseThemeFont(kThemeSystemFont, smSystemScript);
 	if (gView.lamp != AB_LAMP_NONE) {
-		SetRect(&lamp, x, 35, x + 9, 44);
+		SetRect(&lamp, TEXT_LEFT, 35, TEXT_LEFT + 9, 44);
 		if (gView.lamp == AB_LAMP_PLAYING) Colour(0x1D1D, 0x8F8F, 0x3A3A);
 		else Colour(0xBBBB, 0xBBBB, 0xBBBB);
 		PaintOval(&lamp);
 		Colour(0, 0, 0);
 		FrameOval(&lamp);
-		x += 15;
 	}
-	Text(gView.status, x, 44);
+	DrawLines();
+}
 
-	if (gView.volume[0]) Text(gView.volume, MARGIN + 44, (short)(VolumeTop() + 12));
-
-	{
-		char s[32];
-		short top = TriangleTop(&gView), i;
-		ab_string(kStrDetails, NULL, NULL, s, sizeof(s));
-		Text(s, MARGIN + 18, (short)(top + 13));
-		if (gView.details_open) {
-			for (i = 0; i < gView.rows; i++) {
-				short baseline = (short)(top + TRIANGLE_HEIGHT + 12 + i * ROW_HEIGHT);
-				Colour(0x3333, 0x3333, 0x3333);
-				Text(gView.label[i], MARGIN + 18, baseline);
-				Colour(0, 0, 0);
-				Text(gView.value[i], VALUE_LEFT, baseline);
-			}
+short ab_window_spare(char *tightest, size_t cap)
+{
+	TextLine lines[MAX_LINES];
+	short n, i, room, worst = 32767;
+	Str255 title;
+	GrafPtr saved;
+	GetPort(&saved);
+	SetPort((GrafPtr)gWindow);
+	n = Lines(lines);
+	tightest[0] = 0;
+	for (i = 0; i < n; i++) {
+		UseThemeFont(lines[i].font, smSystemScript);
+		room = (short)(lines[i].right - lines[i].left - TextWidth(lines[i].text, 0, (short)strlen(lines[i].text)));
+		if (room < worst) {
+			worst = room;
+			strncpy(tightest, lines[i].text, cap - 1);
+			tightest[cap - 1] = 0;
 		}
 	}
+	if (gView.mode == AB_VIEW_KEY) {
+		/* Choose File…'s label, in its button: 12 pixels clear on each side. */
+		UseThemeFont(kThemeSystemFont, smSystemScript);
+		GetControlTitle(gChoose, title);
+		room = (short)((**gChoose).contrlRect.right - (**gChoose).contrlRect.left - StringWidth(title));
+		if (room < worst) {
+			worst = room;
+			size_t len = (size_t)title[0] < cap - 1 ? (size_t)title[0] : cap - 1;
+			memcpy(tightest, title + 1, len);
+			tightest[len] = 0;
+		}
+	}
+	UseThemeFont(kThemeSystemFont, smSystemScript);
+	SetPort(saved);
+	return worst;
 }
 
 void ab_window_update(void)

@@ -1,6 +1,7 @@
 #ifndef AIRBEIGE_WINDOW_H
 #define AIRBEIGE_WINDOW_H
 
+#include <stddef.h>
 #include <Events.h>
 #include <Files.h>
 #include <MacWindows.h>
@@ -64,6 +65,12 @@ void ab_window_choose_file(ab_modal_events events);
 
 /* Whether the user has the Details triangle open (it toggles on a click). */
 int ab_window_details_open(void);
+
+/* The room, in pixels, between the window's tightest line of text and the
+   edge of the space it may fill, measured in the font it is drawn in; that
+   line goes into tightest. In the key window Choose File…'s label counts,
+   inside its button. For tests. */
+short ab_window_spare(char *tightest, size_t cap);
 
 /* The window's top left in global coordinates, for the preferences. */
 void ab_window_position(short *top, short *left);

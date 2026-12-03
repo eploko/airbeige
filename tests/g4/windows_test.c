@@ -222,6 +222,17 @@ static short Meter(WindowRef w)
 	return -1;
 }
 
+/* Every line the window draws fits its space with room to grow, as button
+   labels must: a line that is too long runs into the frame, or into the
+   next column, unnoticed. */
+static void WindowTextFits(const char *state)
+{
+	char line[128], what[200];
+	short spare = ab_window_spare(line, sizeof(line));
+	snprintf(what, sizeof(what), "%s: every line has 24 pixels to spare (tightest: \"%s\", %d)", state, line, spare);
+	Check(spare >= 24, what);
+}
+
 static short Height(WindowRef w)
 {
 	return (short)(w->portRect.bottom - w->portRect.top);
@@ -251,6 +262,7 @@ int main(void)
 	if (!w) return 0;
 	SelectWindow(w);
 	Show("key", w);
+	WindowTextFits("key");
 	key_height = Height(w);
 
 	{
@@ -276,12 +288,14 @@ int main(void)
 	view.lamp = AB_LAMP_IDLE;
 	ab_window_set_view(&view);
 	Show("status-ready", w);
+	WindowTextFits("status-ready");
 	Check(Height(w) < key_height, "the status window is smaller than the key window");
 
 	ab_string(kStrPlaying, "192.0.2.220", NULL, view.status, sizeof(view.status));
 	view.lamp = AB_LAMP_PLAYING;
 	ab_window_set_view(&view);
 	Show("status-playing", w);
+	WindowTextFits("status-playing");
 	Check(Meter(w) == -1, "no volume meter before the sender sets a volume");
 
 	/* The close box hides AirBeige's only window; the Window menu must bring it back. */
@@ -328,10 +342,29 @@ int main(void)
 		view.details_open = 1;
 		ab_window_set_view(&view);
 		Show("status-details", w);
+		WindowTextFits("status-details");
 		Check(Height(w) > closed_height + AB_VIEW_ROWS * 14, "opening Details makes room for every line");
 		view.details_open = 0;
 		ab_window_set_view(&view);
 		Check(Height(w) == closed_height, "closing Details gives the room back");
+
+		/* The longest each line gets in use: a File Sharing name of 30
+		   characters (31 is the most), the status with no network, and the
+		   Details of a three-hour session with losses. */
+		strcpy(view.name, "Andrey Subbotin\xD5s Power Mac G4");
+		ab_string(kStrNoNetwork, NULL, NULL, view.status, sizeof(view.status));
+		view.lamp = AB_LAMP_NONE;
+		ab_string(kStrPacketsLate, "1,350,000", "1,250", view.value[1], sizeof(view.value[0]));
+		strcpy(view.value[2], "within 15 ms of the sender");
+		strcpy(view.value[3], "180 min 59 s");
+		strcpy(view.value[4], "1250 \xB5s a packet");
+		view.details_open = 1;
+		ab_window_set_view(&view);
+		Show("status-longest", w);
+		WindowTextFits("status at its longest");
+		ab_string(kStrPacketsLost, "1,350,000", "1,250", view.value[1], sizeof(view.value[0]));
+		ab_window_set_view(&view);
+		WindowTextFits("status with losses");
 	}
 
 	ab_window_close();
