@@ -58,9 +58,9 @@ static pascal void DrawAbout(DialogRef dialog, DialogItemIndex item)
 	Version(version, sizeof(version));
 	ab_string(kStrVersion, version, NULL, s, sizeof(s));
 	Text(s, x, (short)(area.top + 52));
-	ab_string(kStrWrittenBy, NULL, NULL, s, sizeof(s));
+	ab_string(kStrCreditCode, NULL, NULL, s, sizeof(s));
 	Text(s, x, (short)(area.top + CREDITS_BASELINE));
-	ab_string(kStrDirectedBy, NULL, NULL, s, sizeof(s));
+	ab_string(kStrCreditDesign, NULL, NULL, s, sizeof(s));
 	Text(s, x, (short)(area.top + CREDITS_BASELINE + LINE));
 	ab_string(kStrAboutCopyright, NULL, NULL, s, sizeof(s));
 	Text(s, x, (short)(area.top + LEGAL_BASELINE));
