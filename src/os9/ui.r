@@ -154,21 +154,23 @@ resource 'DITL' (130, "Acknowledgements") {
 };
 
 /* Preferences: the checkbox and Choose… take their titles from 'STR#' 128 at
-   run time; item 4 draws the log file's location. */
+   run time; item 4 draws the log file's location as plain text, under the
+   checkbox's title. Every edge shows 16 pixels from the frame to the nearest
+   ink: the checkbox's box starts 5 pixels in and 3 down from its bounds. */
 resource 'dlgx' (131) {
 	versionZero { kDialogFlagsUseThemeBackground + kDialogFlagsUseControlHierarchy + kDialogFlagsUseThemeControls }
 };
 
 resource 'DLOG' (131, "Preferences") {
-	{ 0, 0, 150, 372 }, movableDBoxProc, invisible, noGoAway, 0, 131, "", centerMainScreen
+	{ 0, 0, 137, 372 }, movableDBoxProc, invisible, noGoAway, 0, 131, "", centerMainScreen
 };
 
 resource 'DITL' (131, "Preferences") {
 	{
-		{ 116, 288, 136, 358 }, Button { enabled, "OK" };
-		{ 116, 204, 136, 274 }, Button { enabled, "Cancel" };
-		{ 14, 14, 32, 340 }, CheckBox { enabled, "" };
-		{ 40, 32, 60, 358 }, UserItem { disabled };
-		{ 70, 32, 90, 132 }, Button { enabled, "" }
+		{ 95, 280, 115, 350 }, Button { enabled, "OK" };
+		{ 95, 196, 115, 266 }, Button { enabled, "Cancel" };
+		{ 10, 11, 28, 356 }, CheckBox { enabled, "" };
+		{ 33, 31, 49, 356 }, UserItem { disabled };
+		{ 55, 28, 75, 128 }, Button { enabled, "" }
 	}
 };

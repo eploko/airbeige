@@ -3,6 +3,7 @@
 #include <string.h>
 #include <Appearance.h>
 #include <Controls.h>
+#include <Folders.h>
 #include <Navigation.h>
 #include <Script.h>
 #include <TextUtils.h>
@@ -11,9 +12,10 @@
 
 enum { kOK = 1, kCancel = 2, kLogBox = 3, kPathArea = 4, kChoose = 5 };
 
-/* The dialog's state between the user's clicks. */
+/* The dialog's state between the user's clicks: whether to log, and where,
+   the chosen file or else "AirBeige Log" on the desktop. */
 static int gEnabled;
-static int gHaveFile;
+static int gChosen;
 static FSSpec gFile;
 static UserItemUPP gDrawUPP;
 
@@ -60,24 +62,35 @@ void ab_full_path(const FSSpec *file, short width, char *out, size_t cap)
 	out[total] = 0;
 }
 
+/* The location, dimmed with the checkbox off, as Choose… is. */
 static pascal void DrawPath(DialogRef dialog, DialogItemIndex item)
 {
 	DialogItemType type;
 	Handle h;
 	Rect r;
 	char path[256];
-	RGBColor white = { 0xFFFF, 0xFFFF, 0xFFFF }, black = { 0, 0, 0 };
+	RGBColor black = { 0, 0, 0 };
 	GetDialogItem(dialog, item, &type, &h, &r);
-	RGBForeColor(&white);
-	PaintRect(&r);
-	RGBForeColor(&black);
-	DrawThemeEditTextFrame(&r, kThemeStateActive);
 	UseThemeFont(kThemeSystemFont, smSystemScript);
-	if (gHaveFile) {
-		ab_full_path(&gFile, (short)(r.right - r.left - 8), path, sizeof(path));
-		MoveTo((short)(r.left + 4), (short)(r.bottom - 5));
-		DrawText(path, 0, (short)strlen(path));
-	}
+	SetThemeTextColor(gEnabled ? kThemeTextColorDialogActive : kThemeTextColorDialogInactive,
+		(**(**GetGDevice()).gdPMap).pixelSize, true);
+	ab_full_path(&gFile, (short)(r.right - r.left), path, sizeof(path));
+	MoveTo(r.left, (short)(r.bottom - 4));
+	DrawText(path, 0, (short)strlen(path));
+	RGBForeColor(&black);
+}
+
+/* Where the log goes until another file is chosen. */
+static void DefaultFile(FSSpec *file)
+{
+	short vref;
+	long dir;
+	char s[64];
+	Str255 name;
+	ab_string(kStrPrefsDefaultName, NULL, NULL, s, sizeof(s));
+	ab_pstring(s, name);
+	if (FindFolder(kOnSystemDisk, kDesktopFolderType, kDontCreateFolder, &vref, &dir) == noErr)
+		FSMakeFSSpec(vref, dir, name, file);
 }
 
 static void SetTitle(DialogRef dialog, DialogItemIndex item, short string)
@@ -92,12 +105,13 @@ static void SetTitle(DialogRef dialog, DialogItemIndex item, short string)
 
 static void ShowState(DialogRef dialog)
 {
-	ControlHandle box;
+	ControlHandle box, choose;
 	DialogItemType type;
 	Handle h;
 	Rect r;
 	GrafPtr saved;
 	if (GetDialogItemAsControl(dialog, kLogBox, &box) == noErr) SetControlValue(box, gEnabled ? 1 : 0);
+	if (GetDialogItemAsControl(dialog, kChoose, &choose) == noErr) HiliteControl(choose, gEnabled ? 0 : 255);
 	GetDialogItem(dialog, kPathArea, &type, &h, &r);
 	GetPort(&saved);
 	SetPort((GrafPtr)GetDialogPort(dialog));
@@ -115,8 +129,9 @@ DialogRef ab_prefs_window_create(int log_enabled, const FSSpec *file)
 	char s[64];
 	if (!dialog) return NULL;
 	gEnabled = log_enabled;
-	gHaveFile = file != NULL;
+	gChosen = file != NULL;
 	if (file) gFile = *file;
+	else DefaultFile(&gFile);
 	ab_string(kStrTitlePrefs, NULL, NULL, s, sizeof(s));
 	ab_pstring(s, title);
 	SetWTitle(GetDialogWindow(dialog), title);
@@ -155,7 +170,7 @@ static int ChooseFile(ab_modal_events events)
 		OSErr err = FSpCreate(&spec, 'ttxt', 'TEXT', smSystemScript);
 		if (err == noErr || err == dupFNErr) {
 			gFile = spec;
-			gHaveFile = 1;
+			gChosen = 1;
 			chosen = 1;
 		}
 		NavCompleteSave(&reply, kNavTranslateInPlace);
@@ -178,22 +193,22 @@ int ab_prefs_window_run(ab_modal_events events)
 	while (item != kOK && item != kCancel) {
 		ab_modal_dialog(events, &item);
 		if (item == kChoose) {
-			if (ChooseFile(events)) gEnabled = 1;
+			ChooseFile(events);
 			ShowState(dialog);
 		} else if (item == kLogBox) {
-			/* Logging needs somewhere to write: ask first if nothing is chosen. */
-			if (!gEnabled && !gHaveFile && !ChooseFile(events)) {
-				ShowState(dialog);
-				continue;
-			}
 			gEnabled = !gEnabled;
 			ShowState(dialog);
 		}
 	}
 	DisposeDialog(dialog);
 	if (item == kCancel) return 0;
-	if (gHaveFile) ab_prefs_set_log_file(&gFile);
-	settings.log_enabled = gEnabled && gHaveFile;
+	/* The default file is made only once logging is on: an alias needs a file. */
+	if (gEnabled) {
+		OSErr err = FSpCreate(&gFile, 'ttxt', 'TEXT', smSystemScript);
+		if (err != noErr && err != dupFNErr) gEnabled = 0;
+	}
+	if (gEnabled || gChosen) ab_prefs_set_log_file(&gFile);
+	settings.log_enabled = gEnabled;
 	ab_prefs_set_settings(&settings);
 	return 1;
 }

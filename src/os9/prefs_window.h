@@ -14,7 +14,8 @@
 int ab_prefs_window_run(ab_modal_events events);
 
 /* The dialog made and drawn, showing log_enabled and file (NULL: none
-   chosen), but not run: for tests. Dispose with DisposeDialog. */
+   chosen, so "AirBeige Log" on the desktop), but not run: for tests.
+   Dispose with DisposeDialog. */
 DialogRef ab_prefs_window_create(int log_enabled, const FSSpec *file);
 
 /* "Volume:Folder:File", shortened in the middle with an ellipsis if wider

@@ -193,6 +193,14 @@ static void EscapeCloses(DialogRef dialog, const char *name)
 	Check(ClosesWith(dialog, '.', 0x41, cmdKey), what);
 }
 
+/* Whether Preferences' Choose… can be clicked: it only picks where the log
+   goes, so it is dimmed while logging is off, as the location is. */
+static int ChooseActive(DialogRef prefs)
+{
+	ControlHandle choose;
+	return GetDialogItemAsControl(prefs, 5, &choose) == noErr && (**choose).contrlHilite != 255;
+}
+
 static short Height(WindowRef w)
 {
 	return (short)(w->portRect.bottom - w->portRect.top);
@@ -359,8 +367,16 @@ int main(void)
 		Check(prefs != NULL, "the Preferences dialog opens");
 		if (prefs) {
 			ButtonsFit(prefs, "Preferences");
+			Check(ChooseActive(prefs), "with logging on, Choose\xC9 can be clicked");
 			DrawDialog(prefs);
 			Show("preferences", GetDialogWindow(prefs));
+			DisposeDialog(prefs);
+		}
+		prefs = ab_prefs_window_create(0, NULL);
+		if (prefs) {
+			Check(!ChooseActive(prefs), "with logging off, Choose\xC9 is dimmed");
+			DrawDialog(prefs);
+			Show("preferences-off", GetDialogWindow(prefs));
 			DisposeDialog(prefs);
 		}
 	}
