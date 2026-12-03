@@ -104,12 +104,11 @@ static void refuses_malformed_der(void)
 
 int main(void)
 {
-    accepts_the_key_with_any_line_endings();
-    accepts_the_key_inside_other_text();
-    refuses_files_without_a_key();
-    refuses_another_rsa_key();
-    refuses_a_damaged_key();
-    refuses_malformed_der();
-    if (check_failures) fprintf(stderr, "%d failures\n", check_failures);
+    RUN(accepts_the_key_with_any_line_endings);
+    RUN(accepts_the_key_inside_other_text);
+    RUN(refuses_files_without_a_key);
+    RUN(refuses_another_rsa_key);
+    RUN(refuses_a_damaged_key);
+    RUN(refuses_malformed_der);
     return check_failures;
 }
