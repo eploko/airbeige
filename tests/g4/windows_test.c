@@ -201,6 +201,16 @@ static int ChooseActive(DialogRef prefs)
 	return GetDialogItemAsControl(prefs, 5, &choose) == noErr && (**choose).contrlHilite != 255;
 }
 
+/* The visible control showing a level out of 256, the volume meter: its
+   value, or -1 if none is shown. */
+static short Meter(WindowRef w)
+{
+	ControlHandle c;
+	for (c = (ControlHandle)((WindowPeek)w)->controlList; c; c = (**c).nextControl)
+		if ((**c).contrlVis && (**c).contrlMax == 256) return (**c).contrlValue;
+	return -1;
+}
+
 static short Height(WindowRef w)
 {
 	return (short)(w->portRect.bottom - w->portRect.top);
@@ -251,6 +261,7 @@ int main(void)
 	view.lamp = AB_LAMP_PLAYING;
 	ab_window_set_view(&view);
 	Show("status-playing", w);
+	Check(Meter(w) == -1, "no volume meter before the sender sets a volume");
 
 	/* The close box hides AirBeige's only window; the Window menu must bring it back. */
 	ab_window_hide();
@@ -291,6 +302,7 @@ int main(void)
 		view.rows = AB_VIEW_ROWS;
 		ab_window_set_view(&view);
 		Show("status-volume", w);
+		Check(Meter(w) == 26, "the volume meter shows the sender's level");
 		closed_height = Height(w);
 		view.details_open = 1;
 		ab_window_set_view(&view);

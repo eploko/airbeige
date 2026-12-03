@@ -29,7 +29,9 @@
 #define VALUE_LEFT 118
 
 static WindowRef gWindow;
-static ControlHandle gChoose, gTriangle;
+/* The volume meter is Appearance's relevance bar: a level, in the theme's
+   colours, dimmed with the window. */
+static ControlHandle gChoose, gTriangle, gMeter;
 static ab_view gView;
 static ab_key_file_handler gHandler;
 static DragTrackingHandlerUPP gTrackUPP;
@@ -61,7 +63,14 @@ static void WellRect(Rect *r)
 static void PlaceControls(void)
 {
 	short bottom = Height(&gView) - MARGIN;
-	if (!gChoose || !gTriangle) return;
+	if (!gChoose || !gTriangle || !gMeter) return;
+	if (gView.volume[0]) {
+		MoveControl(gMeter, MARGIN + 44, (short)(VolumeTop() + 18));
+		SetControlValue(gMeter, gView.volume_level);
+		ShowControl(gMeter);
+	} else {
+		HideControl(gMeter);
+	}
 	if (gView.mode == AB_VIEW_KEY) {
 		HideControl(gTriangle);
 		MoveControl(gChoose, WIDTH - MARGIN - BUTTON_WIDTH, bottom - BUTTON_HEIGHT);
@@ -173,21 +182,7 @@ static void DrawStatus(void)
 	}
 	Text(gView.status, x, 44);
 
-	if (gView.volume[0]) {
-		Rect meter, fill;
-		short top = VolumeTop();
-		Text(gView.volume, MARGIN + 44, (short)(top + 12));
-		SetRect(&meter, MARGIN + 44, (short)(top + 18), WIDTH - MARGIN, (short)(top + 28));
-		Colour(0xFFFF, 0xFFFF, 0xFFFF);
-		PaintRect(&meter);
-		fill = meter;
-		InsetRect(&fill, 1, 1);
-		fill.right = (short)(fill.left + (long)(fill.right - fill.left) * gView.volume_level / 256);
-		Colour(0x3333, 0x6666, 0xCCCC);
-		PaintRect(&fill);
-		Colour(0, 0, 0);
-		FrameRect(&meter);
-	}
+	if (gView.volume[0]) Text(gView.volume, MARGIN + 44, (short)(VolumeTop() + 12));
 
 	{
 		char s[32];
@@ -322,6 +317,8 @@ WindowRef ab_window_open(short top, short left, const ab_view *view, ab_key_file
 	SetRect(&button, 0, 0, 12, 12);
 	gTriangle = NewControl(gWindow, &button, (ConstStr255Param)"\p", false, gView.details_open ? 1 : 0, 0, 1,
 		kControlTriangleAutoToggleProc, 0);
+	SetRect(&button, 0, 0, WIDTH - MARGIN - (MARGIN + 44), 10);
+	gMeter = NewControl(gWindow, &button, (ConstStr255Param)"\p", false, 0, 0, 256, kControlRelevanceBarProc, 0);
 	PlaceControls();
 	gTrackUPP = NewDragTrackingHandlerUPP(Track);
 	gReceiveUPP = NewDragReceiveHandlerUPP(Receive);
@@ -340,6 +337,7 @@ void ab_window_close(void)
 	gWindow = NULL;
 	gChoose = NULL;
 	gTriangle = NULL;
+	gMeter = NULL;
 }
 
 void ab_window_hide(void)
@@ -370,6 +368,7 @@ void ab_window_activate(int active)
 {
 	if (gChoose) HiliteControl(gChoose, active ? 0 : 255);
 	if (gTriangle) HiliteControl(gTriangle, active ? 0 : 255);
+	if (gMeter) HiliteControl(gMeter, active ? 0 : 255);
 }
 
 void ab_window_choose_file(ab_modal_events events)
