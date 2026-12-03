@@ -4,6 +4,10 @@ AirPlay for beige boxes: a classic AirPlay receiver that runs on Mac OS 9.
 
 AirBeige turns a PowerPC Mac running Mac OS 9 into an AirPlay speaker. It advertises itself over Bonjour, so it appears in a modern Mac's **Sound › Output** and in an iPhone's AirPlay picker under the old Mac's File Sharing name. Nothing needs installing on the sending side.
 
+![AirBeige's window on Mac OS 9 while playing: "Media G4", "Playing from 192.0.2.220", the volume at −20 dB, and Details showing the address, packets, timing, playing time, decoding time and the sender's AirPlay version](screenshots/playing-details.png)
+
+More screenshots, of the other windows and dialogs, are in [screenshots/](screenshots/).
+
 ## What it does
 
 - Speaks classic AirPlay ("AirPlay 1", the protocol of the 2004 AirPort Express): it answers the sender's RSA challenge, decrypts the AES-encrypted Apple Lossless stream, decodes it and plays it through the Sound Manager at the moment the sender asks for.
