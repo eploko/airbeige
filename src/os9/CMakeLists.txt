@@ -67,15 +67,25 @@ add_custom_command(TARGET AirBeige_APPL POST_BUILD
 # The release: one StuffIt archive of the folder "AirBeige <version>", holding
 # the application and AirBeige Acknowledgements, in MacBinary, as small Mac
 # applications of the time shipped. It follows the application's last step,
-# the "has bundle" flag set above.
-set(AIRBEIGE_RELEASE "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.sit.bin")
+# the "has bundle" flag set above. Its file name carries the version: the
+# first string of 'vers' 1 in finder.r, the one place it is set, read again
+# whenever finder.r changes; make_release.py checks it against the built
+# application's own 'vers'.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/finder.r" AIRBEIGE_FINDER_R)
+string(REGEX MATCH "resource 'vers' \\(1\\) {[^\"]*\"([^\"]+)\"" AIRBEIGE_VERS_MATCH "${AIRBEIGE_FINDER_R}")
+if(NOT CMAKE_MATCH_1)
+    message(FATAL_ERROR "finder.r: no short version string in 'vers' 1")
+endif()
+set(AIRBEIGE_VERSION "${CMAKE_MATCH_1}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/finder.r")
+set(AIRBEIGE_RELEASE "${CMAKE_CURRENT_BINARY_DIR}/AirBeige-${AIRBEIGE_VERSION}.sit.bin")
 add_custom_command(
     OUTPUT "${AIRBEIGE_RELEASE}"
-    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/make_release.py"
+    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/make_release.py" --version "${AIRBEIGE_VERSION}"
         "${AIRBEIGE_RELEASE}" "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.bin" "${AIRBEIGE_ACK_DOCUMENT}"
     DEPENDS AirBeige_APPL "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.bin" "${AIRBEIGE_ACK_DOCUMENT}"
         "${CMAKE_SOURCE_DIR}/tools/make_release.py" "${CMAKE_SOURCE_DIR}/tools/macbinary.py"
-    COMMENT "Packing AirBeige.sit.bin"
+    COMMENT "Packing AirBeige-${AIRBEIGE_VERSION}.sit.bin"
     VERBATIM)
 add_custom_target(AirBeigeRelease ALL DEPENDS "${AIRBEIGE_RELEASE}")
 

@@ -11,11 +11,12 @@ The archive is StuffIt 1.5.1's, uncompressed, as Tom Bereiter's "sit"
 length, "rLau", version 1), then for each file a 112-byte header, its
 resource fork and its data fork, with a folder's contents bracketed by
 start (32) and end (33) entries; the start entry's lengths count everything
-up to the end entry's end. Every CRC is CRC-16/ARC. The version is read
-from the application's 'vers' 1 resource, so finder.r stays the one place
-it is set.
+up to the end entry's end. Every CRC is CRC-16/ARC. The folder's version is
+read from the application's 'vers' 1 resource, so finder.r stays the one
+place it is set; the build, which names the output file with the version,
+passes the version it read too, and a mismatch stops the build.
 
-Usage: make_release.py <output.bin> <application.bin> [<document.bin> ...]
+Usage: make_release.py --version <version> <output.bin> <application.bin> [<document.bin> ...]
 """
 import pathlib
 import sys
@@ -97,15 +98,20 @@ def archive(folder, files):
 
 
 def main():
-    if len(sys.argv) < 3:
+    args = sys.argv[1:]
+    if len(args) < 4 or args[0] != '--version':
         sys.exit(__doc__)
-    files = [macbinary.read(pathlib.Path(path).read_bytes()) for path in sys.argv[2:]]
+    expected, output, paths = args[1], args[2], args[3:]
+    files = [macbinary.read(pathlib.Path(path).read_bytes()) for path in paths]
     app = files[0]
     if app['type'] != b'APPL':
         sys.exit(f'"{app["name"]}" is not an application')
-    folder = f'{app["name"]} {version(app["rsrc"])}'
+    found = version(app['rsrc'])
+    if found != expected:
+        sys.exit(f"the build named the release for version {expected}, but the application's 'vers' says {found}")
+    folder = f'{app["name"]} {found}'
     sit = archive(folder, files)
-    pathlib.Path(sys.argv[1]).write_bytes(
+    pathlib.Path(output).write_bytes(
         macbinary.write(folder + '.sit', b'SIT!', b'SIT!', sit, created=app['modified'], modified=app['modified']))
 
 

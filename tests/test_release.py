@@ -15,8 +15,10 @@ Why each check matters:
   and the Finder flags, above all "has bundle", without which the Finder
   ignores AirBeige's icon. Flags placing a file on the desktop are cleared.
 - The folder is named from the application's 'vers' resource, so the version
-  is set in one place; a file that is not an application, or one without
-  'vers', must stop the build.
+  is set in one place. The build names the file from finder.r and passes that
+  version; if the two ever differ, the build must stop rather than ship a
+  file whose name and contents disagree. A file that is not an application,
+  or one without 'vers', must stop it too.
 """
 import pathlib
 import subprocess
@@ -80,7 +82,9 @@ with tempfile.TemporaryDirectory() as tmp:
     tmp = pathlib.Path(tmp)
     (tmp / 'app.bin').write_bytes(app)
     (tmp / 'doc.bin').write_bytes(doc)
-    check(run(str(tmp / 'out.bin'), str(tmp / 'app.bin'), str(tmp / 'doc.bin')).returncode == 0, 'the release is made')
+    check(run('--version', '2.5', str(tmp / 'out.bin'), str(tmp / 'app.bin'), str(tmp / 'doc.bin')).returncode == 0, 'the release is made')
+    check(run('--version', '2.6', str(tmp / 'z.bin'), str(tmp / 'app.bin'), str(tmp / 'doc.bin')).returncode != 0,
+          "a version other than the application's 'vers' stops the build")
     outer = macbinary.read((tmp / 'out.bin').read_bytes())
     check(outer['name'] == 'Beige 2.5.sit' and outer['type'] == b'SIT!' and outer['creator'] == b'SIT!',
           "it is a StuffIt archive named from the application's 'vers' ('Beige 2.5.sit')")
@@ -108,9 +112,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check(int.from_bytes(items[1][1][74:76], 'big') & 0x2000 != 0, 'the application keeps "has bundle"')
 
     (tmp / 'plain.bin').write_bytes(macbinary.write('Plain', b'TEXT', b'ttxt', b'x'))
-    check(run(str(tmp / 'x.bin'), str(tmp / 'plain.bin')).returncode != 0, 'a first file that is not an application stops the build')
+    check(run('--version', '1.0', str(tmp / 'x.bin'), str(tmp / 'plain.bin')).returncode != 0, 'a first file that is not an application stops the build')
     (tmp / 'bare.bin').write_bytes(macbinary.write('Bare', b'APPL', b'ABge', b'x', vers_fork('1.0').replace(b'vers', b'STR#')))
-    check(run(str(tmp / 'y.bin'), str(tmp / 'bare.bin')).returncode != 0, "an application without 'vers' stops the build")
+    check(run('--version', '1.0', str(tmp / 'y.bin'), str(tmp / 'bare.bin')).returncode != 0, "an application without 'vers' stops the build")
 
 print('FAILED' if failures else 'PASSED', failures, 'failures')
 sys.exit(1 if failures else 0)
