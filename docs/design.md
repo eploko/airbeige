@@ -58,12 +58,11 @@ One application. Code is split into a portable core, written in plain C with no 
 
 | Context | Work done there | Why there |
 |---|---|---|
-| Open Transport notifier (UDP) | Receive audio packets, AES-decrypt, ALAC-decode into the playback ring at their RTP timestamp; receive sync and timing replies and update the clock model | Keeps audio flowing while the event loop is stalled, for example while a menu is held. All buffers are preallocated |
-| Open Transport timer task | Send timing requests (four at 0.3 s intervals, then every 3 s) and resend requests for missing packets | Periodic work independent of the event loop |
-| Sound Manager callback | Copy the next buffer's worth of PCM from the ring, adjusting by one frame when drift exceeds the tolerance, and queue it | Driven by the audio hardware; the spike measured ±0.45 ms jitter |
-| Event loop (task time) | RTSP: parse requests, RSA operations, replies; Bonjour; status window | RSA needs a few kilobytes of stack and may take a while on the G4; RTSP is not time-critical |
+| Open Transport notifiers (UDP) | Audio packets, and audio resent on the control port: AES-decrypt and ALAC-decode into the playback ring at their RTP timestamp, and note each sequence number for the resend tracking. Sync packets and timing replies: queue them, each with the time it arrived | Keeps audio flowing while the event loop is stalled, for example while a menu is held. All buffers are preallocated |
+| Sound Manager callback | Copy the next buffer's worth of PCM from the ring, at the time the last published schedule gives, adjusting by one frame when drift exceeds the tolerance, and queue it | Driven by the audio hardware; the spike measured ±0.45 ms jitter |
+| Event loop (task time) | Apply the queued sync packets to the timeline and timing replies to the clock model, and publish the schedule the callback reads (double-buffered); send timing requests (four at 0.3 s intervals, then every 3 s) and resend requests for missing packets; RTSP: parse requests, RSA operations, replies; Bonjour; the window, menus and dialogs | Queued packets keep their arrival time, so applying them later loses no precision. RSA needs a few kilobytes of stack and may take a while on the G4; RTSP is not time-critical |
 
-Known consequence: while the event loop is stalled, RTSP replies wait. Audio keeps playing, but a `FLUSH` or volume change takes effect only when the stall ends. This is acceptable for a first version and is tested explicitly (plan step 9).
+Known consequence: while the event loop is stalled, RTSP replies wait, no timing or resend requests go out, and the clock model and timeline stop updating. Audio keeps playing from the last published schedule, and the queued sync packets are applied when the stall ends; a `FLUSH` or volume change takes effect only then. This is acceptable for a first version and is tested explicitly (plan step 9).
 
 ### Playback scheduling
 
