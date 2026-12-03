@@ -140,7 +140,7 @@ Each step ends in a check that either passes or tells us the design must change.
 
 ## Alternatives considered
 
-**A HAL plug-in on the modern Mac** with a custom UDP protocol to a simple G4 player. It would give 50–80 ms latency, but needs software installed on the Mac and does not serve iPhones. Its risks were tested before this design was chosen: an ad hoc signed AudioServerPlugIn with `AudioServerPlugIn_Network` loads on macOS 27.2.1 in `com.apple.audio.Core-Audio-Driver-Service.helper` and can send and receive UDP and browse Bonjour. The full design is in commit `ead896b`.
+**A HAL plug-in on the modern Mac** with a custom UDP protocol to a simple G4 player. It would give 50–80 ms latency, but needs software installed on the Mac and does not serve iPhones. Its risks were tested before this design was chosen: an ad hoc signed AudioServerPlugIn with `AudioServerPlugIn_Network` loads on macOS 27.2.1 in `com.apple.audio.Core-Audio-Driver-Service.helper` and can send and receive UDP and browse Bonjour. The full design is in commit `d0e14fd`.
 
 **An AirPlay receiver on the modern Mac** relaying to the G4 was ruled out. Tested on 2026-12-01 with Homebrew shairport-sync 5.6.3 (classic only):
 
