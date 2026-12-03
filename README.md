@@ -88,7 +88,7 @@ LaunchAPPL -e tcp --tcp-address <classic Mac's address> build/os9/tests/g4/AirBe
 | `AirBeigeG4Log` | The log writer: the user's log appended with Mac line ends, test logs emptied |
 | `AirBeigeG4Windows` | Draws every window state and dialog on the classic Mac's screen and returns the pixels |
 
-`tools/rtsp_probe.py` replays a recorded macOS session's requests against a running AirBeige and prints the replies. With `--volume` it changes the classic Mac's system volume. `tools/snapshots_to_png.py` turns what `AirBeigeG4Windows` returns into PNG files.
+`tools/rtsp_probe.py` replays the OPTIONS and ANNOUNCE of a recorded macOS session against a running AirBeige and prints the replies; `--session` continues through SETUP, RECORD, FLUSH and TEARDOWN, and `--session --volume` also sets the classic Mac's system volume to AirPlay's −20 dB. `tools/snapshots_to_png.py` turns what `AirBeigeG4Windows` returns into PNG files.
 
 ## Running
 
