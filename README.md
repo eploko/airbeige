@@ -33,7 +33,7 @@ The design, the decisions behind it and the measurements are in [docs/design.md]
 
 **To build:**
 
-- CMake 3.10 or later, Python 3, and a C99 and C++ compiler for the host tests
+- CMake 3.20 or later, Python 3, and a C99 and C++ compiler for the host tests
 - [Retro68](https://github.com/autc04/Retro68), built for PowerPC with Universal Interfaces 3.4 (from MPW 3.5 Golden Master), for the Mac OS 9 build
 - The AirPort Express private key, as a PEM file (see below)
 

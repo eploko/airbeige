@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.20)
 project(AirBeige C CXX)
 
 # Optimise unless asked otherwise: unoptimised RSA takes about 470 ms on the G4.
