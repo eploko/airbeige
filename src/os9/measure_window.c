@@ -13,7 +13,7 @@
 #include <ToolUtils.h>
 #include "strings.h"
 
-enum { kMain = 1, kCancel = 2, kLeft = 3, kText = 4, kSource = 5, kBar = 6 };
+enum { kMain = 1, kCancel = 2, kLeft = 3, kSource = 4, kText = 5, kBar = 6 };
 enum { kReady, kMeasuring, kResult, kProblem };
 
 #define MENU_ID 132

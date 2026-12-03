@@ -193,8 +193,18 @@ resource 'DITL' (131, "Preferences") {
 /* Balloon Help. Each menu's 'hmnu' starts with the balloon for items it
    does not list, then the menu's title, then one entry per item: its
    balloon when enabled, dimmed, checked and otherwise. Each dialog's 'hdlg'
-   has one entry per item (tip, hot rectangle, then the same four), and the
-   dialog finds it through the help item at the end of its 'DITL'. The
+   has one entry per item: the tip, in coordinates local to the item's
+   rectangle in the 'DITL', which is the hot rectangle; offsets added to that
+   rectangle for the alternate one, all zero to use it as it is; then the
+   same four messages (Inside Macintosh: More Macintosh Toolbox, "Providing
+   Help Balloons for Items in Dialog Boxes and Alert Boxes"). Tips sit 6
+   pixels inside the item's right edge, so the balloon hangs clear of what
+   it explains, except for a checkbox's or a label's, which sit 3 pixels
+   past the end of its text (measured on the G4): their rectangles keep
+   spare width for translation, and a tip there would point at nothing, or
+   at the next item. A control whose value is set, such as a pop-up on its first
+   item, shows the checked message. The dialog finds its 'hdlg' through the
+   help item at the end of its 'DITL'. The
    window draws its own parts, so the application shows their balloons,
    from 'STR#' 129; the indices are named in strings.h. */
 resource 'hmnu' (128, "Apple") {
@@ -202,7 +212,8 @@ resource 'hmnu' (128, "Apple") {
 	HMSkipItem { },
 	{
 		HMSkipItem { };
-		HMStringItem { "Shows AirBeige’s version, credits and licence.", "", "", "" };
+		HMStringItem { "Shows AirBeige’s version, credits and licence.",
+			"Shows AirBeige’s version, credits and licence. Not available while a dialog box is open.", "", "" };
 		HMSkipItem { }
 	}
 };
@@ -211,14 +222,16 @@ resource 'hmnu' (129, "File") {
 	HelpMgrVersion, hmDefaultOptions, 0, 0,
 	HMSkipItem { },
 	{
-		HMStringItem { "Use this menu to give AirBeige its key, to close its window or to quit.", "", "", "" };
+		HMStringItem { "Use this menu to give AirBeige its key, to close its window or to quit.",
+			"Use this menu to give AirBeige its key, to close its window or to quit. Not available while a dialog box is open.", "", "" };
 		HMStringItem { "Opens the file that holds the AirPort Express key, which AirBeige needs before it can accept AirPlay streams.",
-			"Opens the file that holds the AirPort Express key. Not available because AirBeige already has the key.", "", "" };
+			"Opens the file that holds the AirPort Express key. Not available because AirBeige already has the key, or while a dialog box is open.", "", "" };
 		HMSkipItem { };
 		HMStringItem { "Closes the AirBeige window. AirBeige keeps playing; choose AirBeige Status from the Window menu to see the window again.",
-			"Closes the AirBeige window. Not available because the window is already closed.", "", "" };
+			"Closes the AirBeige window. Not available because the window is already closed, or while a dialog box is open.", "", "" };
 		HMSkipItem { };
-		HMStringItem { "Quits AirBeige. Anything playing to it stops.", "", "", "" }
+		HMStringItem { "Quits AirBeige. Anything playing to it stops.",
+			"Quits AirBeige. Not available while a dialog box is open; close it first.", "", "" }
 	}
 };
 
@@ -226,15 +239,22 @@ resource 'hmnu' (130, "Edit") {
 	HelpMgrVersion, hmDefaultOptions, 0, 0,
 	HMSkipItem { },
 	{
-		HMStringItem { "Use this menu to open AirBeige’s preferences. AirBeige has nothing to edit.", "", "", "" };
-		HMStringItem { "Undoes your last change.", "Undoes your last change. Not available because nothing in AirBeige can be changed here.", "", "" };
+		HMStringItem { "Use this menu to cut, copy and paste text in a dialog box, and to open AirBeige’s preferences.",
+			"Use this menu to cut, copy and paste text in a dialog box. Not available because this dialog box has no text to edit.", "", "" };
+		HMStringItem { "Undoes your last change.",
+			"Undoes your last change. Not available because AirBeige’s text fields keep no undo; Cancel undoes every change in a dialog box.", "", "" };
 		HMSkipItem { };
-		HMStringItem { "Removes the selection and puts it on the Clipboard.", "Removes the selection and puts it on the Clipboard. Not available because nothing in AirBeige can be edited.", "", "" };
-		HMStringItem { "Copies the selection to the Clipboard.", "Copies the selection to the Clipboard. Not available because nothing in AirBeige can be selected.", "", "" };
-		HMStringItem { "Puts the Clipboard’s contents at the insertion point.", "Puts the Clipboard’s contents at the insertion point. Not available because nothing in AirBeige can be edited.", "", "" };
-		HMStringItem { "Removes the selection.", "Removes the selection. Not available because nothing in AirBeige can be edited.", "", "" };
+		HMStringItem { "Removes the selected text and puts it on the Clipboard.",
+			"Removes the selected text and puts it on the Clipboard. Not available because no text is selected.", "", "" };
+		HMStringItem { "Copies the selected text to the Clipboard.",
+			"Copies the selected text to the Clipboard. Not available because no text is selected.", "", "" };
+		HMStringItem { "Puts the Clipboard’s text in place of the selection.",
+			"Puts the Clipboard’s text in place of the selection. Not available because the Clipboard holds no text, or nothing here takes text.", "", "" };
+		HMStringItem { "Removes the selected text.",
+			"Removes the selected text. Not available because no text is selected.", "", "" };
 		HMSkipItem { };
-		HMStringItem { "Sets whether AirBeige writes a log file, and where.", "", "", "" }
+		HMStringItem { "Sets whether AirBeige writes a log file, and where, and the sound output delay.",
+			"Sets whether AirBeige writes a log file, and where, and the sound output delay. Not available while a dialog box is open.", "", "" }
 	}
 };
 
@@ -242,8 +262,10 @@ resource 'hmnu' (131, "Window") {
 	HelpMgrVersion, hmDefaultOptions, 0, 0,
 	HMSkipItem { },
 	{
-		HMStringItem { "Use this menu to bring back AirBeige’s window.", "", "", "" };
-		HMStringItem { "Shows the AirBeige window, with what AirBeige is playing.", "", "", "" }
+		HMStringItem { "Use this menu to bring back AirBeige’s window.",
+			"Use this menu to bring back AirBeige’s window. Not available while a dialog box is open.", "", "" };
+		HMStringItem { "Shows the AirBeige window, with what AirBeige is playing.",
+			"Shows the AirBeige window, with what AirBeige is playing. Not available while a dialog box is open.", "", "" }
 	}
 };
 
@@ -251,8 +273,8 @@ resource 'hdlg' (129, "About") {
 	HelpMgrVersion, 0, hmDefaultOptions, 0, 0,
 	HMSkipItem { },
 	{
-		HMStringItem { { 201, 306 }, { 191, 244, 211, 314 }, "Closes this box.", "", "", "" };
-		HMStringItem { { 40, 200 }, { 7, 4, 173, 320 }, "AirBeige’s name, version, credits and licence.", "AirBeige’s name, version, credits and licence.", "", "" }
+		HMStringItem { { 10, 64 }, { 0, 0, 0, 0 }, "Closes this box.", "", "", "" };
+		HMStringItem { { 10, 310 }, { 0, 0, 0, 0 }, "AirBeige’s name, version, credits and licence.", "AirBeige’s name, version, credits and licence.", "", "" }
 	}
 };
 
@@ -260,24 +282,25 @@ resource 'hdlg' (131, "Preferences") {
 	HelpMgrVersion, 0, hmDefaultOptions, 0, 0,
 	HMSkipItem { },
 	{
-		HMStringItem { { 141, 342 }, { 131, 280, 151, 350 }, "Keeps these settings.", "Not available while the output delay is empty. Type a number of milliseconds first.", "", "" };
-		HMStringItem { { 141, 258 }, { 131, 196, 151, 266 }, "Closes Preferences without changing anything.", "", "", "" };
-		HMStringItem { { 19, 20 }, { 10, 11, 28, 356 }, "Turns on the log file: AirBeige writes what it does to the file shown below, which helps find problems.", "",
+		HMStringItem { { 10, 64 }, { 0, 0, 0, 0 }, "Keeps these settings.", "Not available while the output delay is empty. Type a number of milliseconds first.", "", "" };
+		HMStringItem { { 10, 64 }, { 0, 0, 0, 0 }, "Closes Preferences without changing anything.", "", "", "" };
+		HMStringItem { { 9, 134 }, { 0, 0, 0, 0 }, "Turns on the log file: AirBeige writes what it does to the file shown below, which helps find problems.", "",
 			"Turns off the log file.", "" };
-		HMStringItem { { 41, 200 }, { 33, 31, 49, 356 }, "Where the log file goes.", "Where the log file goes.", "", "" };
-		HMStringItem { { 65, 120 }, { 55, 28, 75, 128 }, "Picks where the log file goes.", "Picks where the log file goes. Not available while the log file is off.", "", "" };
-		HMStringItem { { 101, 150 }, { 93, 11, 109, 162 }, "How long this Mac takes to play a sound once AirBeige hands it over. AirBeige plays that much earlier, so the sound keeps in step with the sender’s picture.",
+		HMStringItem { { 8, 319 }, { 0, 0, 0, 0 }, "Where the log file goes.", "Where the log file goes.", "", "" };
+		HMStringItem { { 10, 94 }, { 0, 0, 0, 0 }, "Picks where the log file goes.", "Picks where the log file goes. Not available while the log file is off.", "", "" };
+		HMStringItem { { 8, 131 }, { 0, 0, 0, 0 }, "How long this Mac takes to play a sound once AirBeige hands it over. AirBeige plays that much earlier, so the sound keeps in step with the sender’s picture.",
 			"How long this Mac takes to play a sound once AirBeige hands it over. AirBeige plays that much earlier, so the sound keeps in step with the sender’s picture.", "", "" };
-		HMStringItem { { 101, 196 }, { 93, 173, 109, 205 }, "Type the output delay in milliseconds, from 0 to 999. It takes effect when you click OK, even while a sender is playing.", "", "", "" };
-		HMStringItem { { 101, 236 }, { 93, 213, 109, 257 }, "Milliseconds: thousandths of a second.", "Milliseconds: thousandths of a second.", "", "" };
-		HMStringItem { { 101, 342 }, { 91, 260, 111, 350 }, "Measures the output delay by playing clicks through a cable from the sound output to the sound input.",
+		HMStringItem { { 8, 26 }, { 0, 0, 0, 0 }, "Type the output delay in milliseconds, from 0 to 999. It takes effect when you click OK, even while a sender is playing.", "", "", "" };
+		HMStringItem { { 8, 24 }, { 0, 0, 0, 0 }, "Milliseconds: thousandths of a second.", "Milliseconds: thousandths of a second.", "", "" };
+		HMStringItem { { 10, 84 }, { 0, 0, 0, 0 }, "Measures the output delay by playing clicks through a cable from the sound output to the sound input.",
 			"Not available while a sender is connected.", "", "" }
 	}
 };
 
-/* Measure Output Delay, over Preferences. Item 4 draws the wording, wrapped,
-   and a caution icon for problems; the pop-up and the progress bar take
-   turns under it. The buttons change their titles with the dialog's state
+/* Measure Output Delay, over Preferences. Item 5 draws the wording, wrapped,
+   and a caution icon for problems; the pop-up (item 4) and the progress bar
+   take turns under it. The pop-up comes before the wording's item, whose
+   rectangle it overlaps, so the Help Manager finds the pop-up first. The buttons change their titles with the dialog's state
    (measure_window.c). Every edge shows 16 pixels from the frame to the
    nearest ink, as in Preferences. */
 resource 'dlgx' (132) {
@@ -308,8 +331,8 @@ resource 'DITL' (132, "Measure Output Delay") {
 		{ 200, 230, 220, 350 }, Button { enabled, "" };
 		{ 200, 148, 220, 218 }, Button { enabled, "Cancel" };
 		{ 200, 13, 220, 133 }, Button { enabled, "" };
-		{ 10, 13, 180, 356 }, UserItem { disabled };
 		{ 160, 8, 180, 292 }, Control { enabled, 132 };
+		{ 10, 13, 180, 356 }, UserItem { disabled };
 		{ 40, 16, 52, 353 }, Control { disabled, 133 };
 		{ 0, 0, 0, 0 }, HelpItem { disabled, HMScanhdlg { 132 } }
 	}
@@ -319,12 +342,14 @@ resource 'hdlg' (132, "Measure Output Delay") {
 	HelpMgrVersion, 0, hmDefaultOptions, 0, 0,
 	HMSkipItem { },
 	{
-		HMStringItem { { 210, 342 }, { 200, 230, 220, 350 }, "Does what it says: Measure plays the clicks, Stop ends the measuring, Use puts the result in Preferences, and OK closes this box.", "", "", "" };
-		HMStringItem { { 210, 210 }, { 200, 148, 220, 218 }, "Closes this box without changing Preferences.", "", "", "" };
-		HMStringItem { { 210, 125 }, { 200, 13, 220, 133 }, "Measures the output delay again.", "", "", "" };
-		HMStringItem { { 40, 200 }, { 10, 13, 148, 356 }, "What to do, or what AirBeige measured.", "What to do, or what AirBeige measured.", "", "" };
-		HMStringItem { { 170, 284 }, { 160, 8, 180, 292 }, "Picks the sound input the cable goes into.", "", "", "" };
-		HMStringItem { { 46, 200 }, { 40, 16, 52, 353 }, "How much of the measuring is done.", "How much of the measuring is done.", "", "" }
+		HMStringItem { { 10, 114 }, { 0, 0, 0, 0 }, "Does what it says: Measure plays the clicks, Stop ends the measuring, Use puts the result in Preferences, and OK closes this box.", "", "", "" };
+		HMStringItem { { 10, 64 }, { 0, 0, 0, 0 }, "Closes this box without changing Preferences.", "", "", "" };
+		HMStringItem { { 10, 114 }, { 0, 0, 0, 0 }, "Measures the output delay again.", "", "", "" };
+		HMStringItem { { 10, 278 }, { 0, 0, 0, 0 }, "Picks the sound input the cable goes into.", "Picks the sound input the cable goes into.",
+			"Picks the sound input the cable goes into.", "Picks the sound input the cable goes into." };
+		HMStringItem { { 10, 337 }, { 0, 0, 0, 0 }, "What to do, or what AirBeige measured.", "What to do, or what AirBeige measured.", "", "" };
+		HMStringItem { { 6, 331 }, { 0, 0, 0, 0 }, "How much of the measuring is done.", "How much of the measuring is done.",
+			"How much of the measuring is done.", "How much of the measuring is done." }
 	}
 };
 

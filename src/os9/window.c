@@ -3,6 +3,7 @@
 #include <string.h>
 #include <AppleEvents.h>
 #include <Appearance.h>
+#include <Balloons.h>
 #include <ControlDefinitions.h>
 #include <Controls.h>
 #include <Drag.h>
@@ -531,4 +532,23 @@ void ab_window_position(short *top, short *left)
 	SetPort(saved);
 	*top = p.v;
 	*left = p.h;
+}
+
+void ab_window_balloon(Point where)
+{
+	static short shown;
+	Rect hot;
+	Point tip;
+	HMMessageRecord message;
+	short help = HMGetBalloons() && gWindow && FrontWindow() == gWindow ? ab_window_help(where, &hot) : 0;
+	if (help == shown) return;
+	if (shown && HMIsBalloon()) HMRemoveBalloon();
+	shown = help;
+	if (!help) return;
+	tip.h = (short)(hot.right - 6);
+	tip.v = (short)(hot.top + (hot.bottom - hot.top < 20 ? (hot.bottom - hot.top) / 2 : 10));
+	message.hmmHelpType = khmmStringRes;
+	message.u.hmmStringRes.hmmResID = 129;
+	message.u.hmmStringRes.hmmIndex = help;
+	HMShowBalloon(&message, tip, &hot, NULL, 0, 0, kHMRegularWindow);
 }

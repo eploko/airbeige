@@ -11,4 +11,8 @@
    if it was written. */
 int ab_snapshot(FILE *out, const char *name, WindowRef window);
 
+/* The same for any part of the main screen, in global coordinates: a
+   dialog with the balloon it shows, which is a window of its own. */
+int ab_snapshot_rect(FILE *out, const char *name, const Rect *global);
+
 #endif

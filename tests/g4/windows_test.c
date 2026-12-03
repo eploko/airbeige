@@ -5,10 +5,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <Appearance.h>
+#include <Balloons.h>
 #include <ControlDefinitions.h>
 #include <Dialogs.h>
 #include <Events.h>
 #include <Fonts.h>
+#include <LowMem.h>
 #include <Menus.h>
 #include <Menus.h>
 #include <Resources.h>
@@ -162,6 +164,7 @@ static void TestEvents(const EventRecord *e)
    leaving the G4 waiting for a person. It runs at interrupt time, as the
    keyboard driver does when it posts a key. */
 static TMTask gWatchdog;
+static long gWatchdogMs = 10000;
 
 static pascal void Watchdog(TMTaskPtr task)
 {
@@ -185,7 +188,7 @@ static void Expect(WindowRef w)
 	memset(&gWatchdog, 0, sizeof(gWatchdog));
 	gWatchdog.tmAddr = upp;
 	InsTime((QElemPtr)&gWatchdog);
-	PrimeTime((QElemPtr)&gWatchdog, 10000);
+	PrimeTime((QElemPtr)&gWatchdog, gWatchdogMs);
 }
 
 static void Done(void)
@@ -369,7 +372,7 @@ static void PutText(const char *s)
 	PutScrap((long)strlen(s), 'TEXT', (Ptr)s);
 }
 
-static DialogRef FrontPrefs(void)
+static DialogRef FrontDialog(void)
 {
 	WindowRef w = FrontWindow();
 	return w && GetWindowKind(w) == kDialogWindowKind ? GetDialogFromWindow(w) : NULL;
@@ -380,7 +383,7 @@ static void TypingEvents(const EventRecord *e)
 	DialogRef d;
 	if (e->what != nullEvent) return;
 	gNulls++;
-	d = FrontPrefs();
+	d = FrontDialog();
 	if (!d) return;
 	if (gNulls == 10 && gStage == 0) {
 		/* The whole value is selected when Preferences opens. */
@@ -455,6 +458,314 @@ static void TypingInPreferences(void)
 		PutScrap(saved_len, 'TEXT', *saved);
 	}
 	if (saved) DisposeHandle(saved);
+}
+
+/* Balloon Help in the dialogs as the Help Manager itself shows it from their
+   'hdlg' resources: with balloons on, the cursor is put over each visible
+   item in turn while the dialog runs, and the balloon that appears must
+   touch the item it explains. Each is captured with its dialog. */
+static struct {
+	const char *name;
+	short items[16], count, index;
+	int waited;
+	int report_only;      /* the system's own dialogs: note what shows, check nothing */
+} gTour;
+
+/* CrsrCouple, the low-memory flag for whether the cursor follows the mouse. */
+static volatile unsigned long gCrsrCouple = 0x08CF;
+
+static void MoveCursor(Point global)
+{
+	LMSetMouseTemp(global);
+	LMSetRawMouseLocation(global);
+	LMSetCursorNew((Boolean)*(volatile unsigned char *)gCrsrCouple);
+}
+
+static void ItemRect(DialogRef d, short item, Rect *r)
+{
+	DialogItemType type;
+	Handle h;
+	GetDialogItem(d, item, &type, &h, r);
+}
+
+static void TourItem(DialogRef d)
+{
+	Rect r;
+	Point p;
+	GrafPtr saved;
+	ItemRect(d, gTour.items[gTour.index], &r);
+	p.h = (short)((r.left + r.right) / 2);
+	p.v = (short)((r.top + r.bottom) / 2);
+	GetPort(&saved);
+	SetPort((GrafPtr)GetDialogPort(d));
+	LocalToGlobal(&p);
+	SetPort(saved);
+	MoveCursor(p);
+	gTour.waited = 0;
+}
+
+static void CheckBalloon(DialogRef d)
+{
+	WindowRef balloon = NULL;
+	short item = gTour.items[gTour.index];
+	Rect r, b, both, hit;
+	Point corner;
+	GrafPtr saved;
+	char what[200], name[64];
+	ItemRect(d, item, &r);
+	GetPort(&saved);
+	SetPort((GrafPtr)GetDialogPort(d));
+	corner.h = r.left; corner.v = r.top;
+	LocalToGlobal(&corner);
+	SetPort(saved);
+	OffsetRect(&r, (short)(corner.h - r.left), (short)(corner.v - r.top));
+	if (!HMIsBalloon() || HMGetBalloonWindow(&balloon) != noErr || !balloon) {
+		snprintf(what, sizeof(what), "%s: item %d shows a balloon", gTour.name, item);
+		if (gTour.report_only) fprintf(gOut, "NOTE %s: no\n", what);
+		else Check(0, what);
+		return;
+	}
+	b = (**((WindowPeek)balloon)->strucRgn).rgnBBox;
+	fprintf(gOut, "balloon %s item %d: item (%d,%d)-(%d,%d), balloon (%d,%d)-(%d,%d)\n", gTour.name, item,
+		r.left, r.top, r.right, r.bottom, b.left, b.top, b.right, b.bottom);
+	InsetRect(&r, -3, -3);
+	snprintf(what, sizeof(what), "%s: item %d's balloon touches the item", gTour.name, item);
+	Check(SectRect(&r, &b, &hit), what);
+	{
+		/* "When a balloon appears, is it positioned so that it does not
+		   obstruct any interface elements being referred to by the
+		   balloon?" (Balloon Help). A checkbox or label is its box and
+		   text, not its whole rectangle; anything else, its middle. */
+		DialogItemType type;
+		Handle h;
+		Rect ink;
+		Str255 text;
+		ControlHandle c;
+		Size size = 0;
+		GetDialogItem(d, item, &type, &h, &ink);
+		OffsetRect(&ink, (short)(corner.h - ink.left), (short)(corner.v - ink.top));
+		text[0] = 0;
+		if (GetDialogItemAsControl(d, item, &c) == noErr) {
+			if ((type & 0x7F) == kCheckBoxDialogItem) memcpy(text, (**c).contrlTitle, (size_t)(**c).contrlTitle[0] + 1);
+			else if ((type & 0x7F) == kStaticTextDialogItem
+				&& GetControlDataSize(c, 0, kControlStaticTextTextTag, &size) == noErr && size > 0 && size < 256) {
+				GetControlData(c, 0, kControlStaticTextTextTag, size, (Ptr)(text + 1), &size);
+				text[0] = (unsigned char)size;
+			}
+		}
+		if (text[0]) {
+			GetPort(&saved);
+			SetPort((GrafPtr)GetDialogPort(d));
+			UseThemeFont(kThemeSystemFont, smSystemScript);
+			ink.right = (short)(ink.left + ((type & 0x7F) == kCheckBoxDialogItem ? 21 : 0) + StringWidth(text) + 2);
+			SetPort(saved);
+			snprintf(what, sizeof(what), "%s: item %d's balloon leaves its text clear", gTour.name, item);
+			Check(!SectRect(&ink, &b, &hit), what);
+		} else {
+			Point middle;
+			middle.h = (short)((ink.left + ink.right) / 2);
+			middle.v = (short)((ink.top + ink.bottom) / 2);
+			snprintf(what, sizeof(what), "%s: item %d's balloon leaves the item's middle clear", gTour.name, item);
+			Check(!PtInRect(middle, &b), what);
+		}
+	}
+	UnionRect(&(**((WindowPeek)GetDialogWindow(d))->strucRgn).rgnBBox, &b, &both);
+	SectRect(&both, &qd.screenBits.bounds, &both);
+	snprintf(name, sizeof(name), "balloon-%s-%d", gTour.name, item);
+	ab_snapshot_rect(gOut, name, &both);
+}
+
+static void BalloonEvents(const EventRecord *e)
+{
+	DialogRef d = FrontDialog();
+	if (e->what != nullEvent || !d) return;
+	if (gTour.count == 0) {
+		short i, n = CountDITL(d);
+		for (i = 1; i <= n && gTour.count < 16; i++) {
+			DialogItemType type;
+			Handle h;
+			Rect r;
+			GetDialogItem(d, i, &type, &h, &r);
+			if ((type & 0x7F) == kHelpDialogItem || EmptyRect(&r) || r.left >= 8192) continue; /* hidden: moved by 16384 */
+			gTour.items[gTour.count++] = i;
+		}
+		gTour.index = 0;
+		TourItem(d);
+		return;
+	}
+	if (gTour.index >= gTour.count) return;
+	if (++gTour.waited < 40) return;
+	CheckBalloon(d);
+	if (++gTour.index < gTour.count) TourItem(d);
+	else {
+		Point away = { 5, 5 };
+		MoveCursor(away);
+		PostEvent(keyDown, gKey);
+	}
+}
+
+static void Tour(const char *name)
+{
+	memset(&gTour, 0, sizeof(gTour));
+	gTour.name = name;
+	gKey = KEY_ESCAPE;
+	gWatchdogMs = 60000;
+	Expect(NULL);
+}
+
+/* The window's own parts, whose balloons the application shows. Each part
+   is found by asking the window what is under points across it. */
+static void WindowBalloons(const char *mode, WindowRef w)
+{
+	short seen[16], n = 0, i, x, y;
+	Rect hot, b, hit, inner;
+	Point p, away = { 5, 5 };
+	WindowRef balloon;
+	char what[200], name[64];
+	Rect frame = (**((WindowPeek)w)->strucRgn).rgnBBox;
+	inner = (**((WindowPeek)w)->contRgn).rgnBBox;
+	for (y = (short)(inner.top + 2); y < inner.bottom; y += 4)
+		for (x = (short)(inner.left + 2); x < inner.right; x += 8) {
+			short help;
+			p.h = x; p.v = y;
+			help = ab_window_help(p, &hot);
+			if (!help) continue;
+			for (i = 0; i < n && seen[i] != help; i++) {}
+			if (i < n || n == 16) continue;
+			seen[n++] = help;
+			ab_window_balloon(away);
+			MoveCursor(p);
+			{ unsigned long t = TickCount(); EventRecord e; while (TickCount() - t < 20) WaitNextEvent(0, &e, 1, NULL); }
+			ab_window_balloon(p);
+			balloon = NULL;
+			snprintf(what, sizeof(what), "%s window: part %d shows a balloon", mode, help);
+			if (!HMIsBalloon() || HMGetBalloonWindow(&balloon) != noErr || !balloon) { Check(0, what); continue; }
+			b = (**((WindowPeek)balloon)->strucRgn).rgnBBox;
+			fprintf(gOut, "balloon %s window part %d: part (%d,%d)-(%d,%d), balloon (%d,%d)-(%d,%d)\n", mode, help,
+				hot.left, hot.top, hot.right, hot.bottom, b.left, b.top, b.right, b.bottom);
+			{
+				Rect near = hot;
+				Point middle;
+				InsetRect(&near, -3, -3);
+				snprintf(what, sizeof(what), "%s window: part %d's balloon touches the part", mode, help);
+				Check(SectRect(&near, &b, &hit), what);
+				middle.h = (short)((hot.left + hot.right) / 2);
+				middle.v = (short)((hot.top + hot.bottom) / 2);
+				snprintf(what, sizeof(what), "%s window: part %d's balloon leaves the part's middle clear", mode, help);
+				Check(!PtInRect(middle, &b), what);
+			}
+			UnionRect(&frame, &b, &hit);
+			SectRect(&hit, &qd.screenBits.bounds, &hit);
+			snprintf(name, sizeof(name), "balloon-%s-%d", mode, help);
+			ab_snapshot_rect(gOut, name, &hit);
+		}
+	ab_window_balloon(away);
+	MoveCursor(away);
+	if (HMIsBalloon()) HMRemoveBalloon();
+}
+
+/* The menus' balloons, read back through the Help Manager as it reads them:
+   one component for the title, then one per item (as counted on the G4: the
+   missing-items component is not among them), and a message for every
+   state each can be in. Dialogs dim the File and Window
+   menus and About, and Edit's items follow the selection, so dimmed
+   messages are needed throughout. */
+static void MenuBalloons(void)
+{
+	short id;
+	for (id = 128; id <= 131; id++) {
+		MenuHandle m = GetMenuHandle(id);
+		short items = m ? CountMItems(m) : 0, count = 0, i, state;
+		UInt32 options;
+		Point tip;
+		Rect hot;
+		SInt16 proc, total = 0;
+		BalloonVariant variant;
+		HMMessageRecord msg;
+		int ok = 1;
+		char what[160];
+		HMGetIndHelpMsg('hmnu', id, 1, kHMEnabledItem, &options, &tip, &hot, &proc, &variant, &msg, &total);
+		snprintf(what, sizeof(what), "menu %d's balloons: %d components for its title and %d items", id, total, items);
+		Check(total == items + 1, what);
+		for (i = 1; i <= total; i++) {
+			Str255 text;
+			if (i >= 2) GetMenuItemText(m, (short)(i - 1), text);
+			else text[0] = 0;
+			if (text[0] == 1 && text[1] == '-') continue;          /* a separator */
+			if (id == 128 && i == 1) continue;                       /* the Apple menu's title is the system's */
+			for (state = kHMEnabledItem; state <= kHMDisabledItem; state++) {
+				OSErr err;
+				msg.hmmHelpType = 0;
+				err = HMGetIndHelpMsg('hmnu', id, i, state, &options, &tip, &hot, &proc, &variant, &msg, &count);
+				/* Mac OS 9.2.2 gives these strings the type -1, not khmmString
+				   (seen on the G4), with the text where hmmString puts it. */
+				if (err != noErr || msg.u.hmmString[0] == 0) {
+					fprintf(gOut, "menu %d component %d (%.*s) has no %s message (error %d, type %d)\n", id, i, text[0], text + 1,
+						state == kHMEnabledItem ? "enabled" : "dimmed", err, msg.hmmHelpType);
+					ok = 0;
+				} else {
+					fprintf(gOut, "menu %d component %d (%.*s) %s: %.*s\n", id, i, text[0], text + 1,
+						state == kHMEnabledItem ? "enabled" : "dimmed", msg.u.hmmString[0], msg.u.hmmString + 1);
+				}
+			}
+		}
+		snprintf(what, sizeof(what), "menu %d has an enabled and a dimmed balloon for its title and every item", id);
+		Check(ok, what);
+	}
+}
+
+static void BalloonTours(void)
+{
+	short ms;
+	int was = HMGetBalloons();
+	HMSetBalloons(true);
+	MenuBalloons();
+	{
+		ab_view view;
+		WindowRef w;
+		memset(&view, 0, sizeof(view));
+		view.mode = AB_VIEW_KEY;
+		w = ab_window_open(80, 60, &view, NoFile);
+		if (w) {
+			SelectWindow(w);
+			Show("key-again", w);
+			WindowBalloons("key", w);
+			view.mode = AB_VIEW_STATUS;
+			strcpy(view.name, "Media G4");
+			ab_string(kStrPlaying, "192.0.2.220", NULL, view.status, sizeof(view.status));
+			view.lamp = AB_LAMP_PLAYING;
+			strcpy(view.volume, "Volume \xD0" "22.5 dB");
+			view.volume_level = 120;
+			view.details_open = 1;
+			view.rows = 2;
+			strcpy(view.label[0], "Address");
+			strcpy(view.value[0], "192.0.2.149");
+			strcpy(view.label[1], "Sender");
+			strcpy(view.value[1], "AirPlay 1005");
+			ab_window_set_view(&view);
+			Show("status-again", w);
+			WindowBalloons("status", w);
+			ab_window_close();
+		}
+	}
+	/* Standard alerts are built by the system, out of reach of an 'hdlg'
+	   of AirBeige's: what they show is noted, not checked. */
+	Tour("alert");
+	gTour.report_only = 1;
+	gKey = KEY_RETURN;
+	ab_modal_alert(kAlertStopAlert, "\xD2notes.txt\xD3 holds no RSA private key in PEM form.", "Try another file.", BalloonEvents);
+	Done();
+	Tour("about");
+	ab_about_run(BalloonEvents);
+	Done();
+	Tour("preferences");
+	ab_prefs_window_run(BalloonEvents, NULL, NULL);
+	Done();
+	Tour("measure");
+	ab_measure_window_run(BalloonEvents, NULL, &ms);
+	Done();
+	gWatchdogMs = 10000;
+	HMSetBalloons(was);
 }
 
 static short Height(WindowRef w)
@@ -700,6 +1011,7 @@ int main(void)
 
 	MeasureWindowStates();
 	TypingInPreferences();
+	BalloonTours();
 
 	fprintf(gOut, gFailures ? "FAILED: %d failures\n" : "PASSED: %d failures\n", gFailures);
 	fclose(gOut);

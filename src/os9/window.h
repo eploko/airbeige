@@ -77,6 +77,12 @@ short ab_window_spare(char *tightest, size_t cap);
    window has no balloon. */
 short ab_window_help(Point where, Rect *hot);
 
+/* Called from the event loop with the mouse's place (global): while Balloon
+   Help is on and the window is in front, shows the balloon for the part
+   under it, tipped as the dialogs' balloons are, 6 pixels inside the part's
+   right edge, so it hangs clear of the part; removes it as the mouse leaves. */
+void ab_window_balloon(Point where);
+
 /* The window's top left in global coordinates, for the preferences. */
 void ab_window_position(short *top, short *left);
 

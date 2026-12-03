@@ -5,11 +5,16 @@
 
 int ab_snapshot(FILE *out, const char *name, WindowRef window)
 {
+	return ab_snapshot_rect(out, name, &(**((WindowPeek)window)->strucRgn).rgnBBox);
+}
+
+int ab_snapshot_rect(FILE *out, const char *name, const Rect *area)
+{
 	GWorldPtr world;
 	CGrafPtr saved_port;
 	GDHandle saved_device, screen = GetMainDevice();
 	PixMapHandle pixels;
-	Rect global = (**((WindowPeek)window)->strucRgn).rgnBBox, local;
+	Rect global = *area, local;
 	short width = (short)(global.right - global.left), height = (short)(global.bottom - global.top), x, y;
 	long row_bytes;
 	unsigned char *base;
