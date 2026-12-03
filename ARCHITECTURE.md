@@ -59,7 +59,7 @@ The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 
 **Architecture Invariant:** the interface knows nothing about AirPlay. `window.c`, the dialogs and `modal.c` include no receiver module; they show what `main.c` hands them and report what the user did through callbacks. Its two links to the receiver are functions `main.c` hands over: Preferences is told whether a sender is connected (`can_measure`), and passes the measuring dialog the function that turns senders away while it is open (`busy`).
 
-**Architecture Invariant:** no user-visible text is written in C. Every word the user sees comes from `ui.r` through `ab_string`; the C code holds only log messages. The item numbers in `strings.h`, `menus.h` and each dialog's enum must match `ui.r`.
+**Architecture Invariant:** no user-visible text is written in C. Every word the user sees comes from `ui.r`: menus, dialogs and balloons straight from their resources, the rest through `ab_string`. The C code holds log messages and one name, "Macintosh", the fallback for an empty computer name, which must match the one mDNSResponder advertises. The item numbers in `strings.h`, `menus.h` and each dialog's enum must match `ui.r`.
 
 **Architecture Invariant:** every dialog's loop passes its idle time and update events back to the application (`ab_modal_events`), so the receiver keeps working while a dialog is open, and opens the menu bar on the dialog's terms.
 
