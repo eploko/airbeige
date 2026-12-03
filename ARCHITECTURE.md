@@ -41,7 +41,6 @@ The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 - `rtp.c` owns the three UDP endpoints (audio, control and timing) and their notifiers. The audio notifier decrypts and decodes straight into the ring, and the control notifier does the same for audio the sender resends; otherwise the control and timing notifiers only queue packets (sync packets and timing replies). `ab_rtp_idle`, called from the event loop, applies the queued packets to the clock and timeline, sends timing and resend requests, and publishes the schedule that playback reads.
 - `playback.c` keeps three buffers queued on a Sound Manager channel; its callback fills each with the audio due when it will be heard, counting the output delay from Preferences.
 - `bonjour.c` advertises the `_raop._tcp` service through mDNSResponder; `netinfo.c` finds the address and the hardware address that names the device.
-- `measure.c` measures the output delay by playing clicks into a cable from line out to line in, shaped like `playback.c` so it measures what playback experiences.
 
 **Architecture Invariant:** code that runs in a notifier or the Sound Manager callback never allocates, never calls a Toolbox routine that may move memory, and never logs. Everything it needs is allocated beforehand at task time; anything it learns reaches the event loop through a queue, the ring, or counters it writes.
 
@@ -54,10 +53,11 @@ The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 - `main.c` is the application: start-up, the event loop, menu commands, and the only place where the interface and the receiver meet. It builds the window's view from the receiver's state and applies what Preferences changed.
 - `window.c` draws the one window, either asking for the key or showing the status, from an `ab_view` it is handed.
 - `prefs_window.c`, `measure_window.c` and `about.c` are the dialogs; `modal.c` runs every dialog's loop.
+- `measure.c`, which `measure_window.c` drives, measures the output delay by playing clicks into a cable from line out to line in. It touches only the Sound Manager and the sound input, not the network, and takes its buffer shape from `playback.h` so it measures what playback experiences.
 - `prefs.c` reads and writes the preferences file; `log.c` writes the log; `strings.c` fetches wording.
 - `ui.r` holds the menus, dialog layouts, all the wording and the Balloon Help; `finder.r` and `size.r` hold the Finder's resources and the memory partition.
 
-**Architecture Invariant:** the interface knows nothing about AirPlay. `window.c`, the dialogs and `modal.c` include no receiver module; they show what `main.c` hands them and report what the user did through callbacks. The measuring dialog is handed its two links to the receiver (whether a sender is connected, and turning senders away) as functions.
+**Architecture Invariant:** the interface knows nothing about AirPlay. `window.c`, the dialogs and `modal.c` include no receiver module; they show what `main.c` hands them and report what the user did through callbacks. Its two links to the receiver are functions `main.c` hands over: Preferences is told whether a sender is connected (`can_measure`), and passes the measuring dialog the function that turns senders away while it is open (`busy`).
 
 **Architecture Invariant:** no user-visible text is written in C. Every word the user sees comes from `ui.r` through `ab_string`; the C code holds only log messages. The item numbers in `strings.h`, `menus.h` and each dialog's enum must match `ui.r`.
 
