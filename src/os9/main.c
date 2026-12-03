@@ -216,8 +216,9 @@ static void KeyFile(const FSSpec *file)
 	if (err) {
 		snprintf(number, sizeof(number), "%d", err);
 		ab_string(kStrErrSave, NULL, number, error, sizeof(error));
+		ab_string(kStrErrSaveHint, NULL, NULL, explanation, sizeof(explanation));
 		ab_log("Key: could not store it in the preferences (%d)", err);
-		QueueAlert(kAlertCautionAlert, error, "");
+		QueueAlert(kAlertCautionAlert, error, explanation);
 	} else {
 		ab_log("Key: stored in the preferences");
 	}

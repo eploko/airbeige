@@ -15,7 +15,7 @@ enum {
 	kStrTiming, kStrTimingWithin, kStrPlayingFor, kStrMinutes, kStrDecoding, kStrDecodingTime,
 	kStrSender, kStrAirPlayVersion,
 	kStrVersion, kStrCreditCode, kStrCreditDesign, kStrCreditDesignBy, kStrLicence,
-	kStrErrNotPemHint, kStrErrTryAnother
+	kStrErrNotPemHint, kStrErrTryAnother, kStrErrSaveHint
 };
 
 /* The string at index, with each ^0 and ^1 replaced by arg0 and arg1 (which

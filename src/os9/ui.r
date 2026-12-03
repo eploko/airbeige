@@ -64,7 +64,7 @@ resource 'STR#' (128, "Wording") {
 		"“^0” holds no RSA private key in PEM form.";
 		"“^0” holds an RSA key, but not the AirPort Express key.";
 		"AirBeige couldn’t read “^0” (error ^1).";
-		"AirBeige couldn’t save the key in its preferences file (error ^1). It will ask for it again next time.";
+		"AirBeige couldn’t save the key in its preferences file (error ^1).";
 		/* 9-13: status line */
 		"Starting…";
 		"Ready for AirPlay";
@@ -104,9 +104,10 @@ resource 'STR#' (128, "Wording") {
 		"Design, direction and testing";
 		"by Andrey Subbotin";
 		"Free software under the MIT licence";
-		/* 42-43: what to do, under the key file alerts */
+		/* 42-44: what to do, under the key alerts */
 		"The AirPort Express key is a text file starting “BEGIN RSA PRIVATE KEY”. Try another file.";
-		"Try another file."
+		"Try another file.";
+		"Check that the startup disk has free space and isn’t locked; until then AirBeige will ask for the key each time it starts."
 	}
 };
 

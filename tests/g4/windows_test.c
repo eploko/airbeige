@@ -279,6 +279,17 @@ int main(void)
 		Check(gNulls >= 30, "idle time reaches the application while an alert is open");
 		Check(gUpdates > 0, "and so does the window's redraw");
 		Check(Height(w) == key_height, "the key window keeps its size");
+
+		/* A key that could not be kept: a caution, and what to do about it. */
+		ab_string(kStrErrSave, NULL, "-34", error, sizeof(error));
+		ab_string(kStrErrSaveHint, NULL, NULL, explanation, sizeof(explanation));
+		Check(strstr(explanation, "free space") != NULL, "the key-saving alert says what to check");
+		Expect(w);
+		gKey = KEY_RETURN;
+		gShot = "alert-save";
+		ab_modal_alert(kAlertCautionAlert, error, explanation, TestEvents);
+		Done();
+		gKey = KEY_ESCAPE;
 	}
 
 	memset(&view, 0, sizeof(view));
