@@ -17,6 +17,26 @@ enum { kOK = 1, kAcknowledgements = 2, kAboutArea = 3, kLicenceArea = 2 };
 #define CREDITS_BASELINE (16 + 2 * LINE + PARAGRAPH)
 #define LEGAL_BASELINE (CREDITS_BASELINE + LINE + PARAGRAPH)
 
+/* The text starts this far into the area, clear of the icon. */
+#define TEXT_LEFT 52
+
+/* Every line of the About box, as DrawAbout draws it and ab_about_spare
+   measures it. Only the version's string has a ^0, the version itself. */
+static const struct {
+	ThemeFontID font;
+	short string;
+	short baseline;
+} kLines[] = {
+	{ kThemeEmphasizedSystemFont, kStrTitleMain, 16 },
+	{ kThemeSystemFont, kStrAboutTag, 16 + LINE },
+	{ kThemeSystemFont, kStrVersion, 16 + 2 * LINE },
+	{ kThemeSystemFont, kStrCreditCode, CREDITS_BASELINE },
+	{ kThemeSystemFont, kStrCreditDesign, CREDITS_BASELINE + LINE },
+	{ kThemeSystemFont, kStrAboutCopyright, LEGAL_BASELINE },
+	{ kThemeSystemFont, kStrLicence, LEGAL_BASELINE + LINE }
+};
+#define LINES (sizeof(kLines) / sizeof(kLines[0]))
+
 static UserItemUPP gDrawUPP;
 
 static void Text(const char *s, short left, short baseline)
@@ -44,28 +64,47 @@ static pascal void DrawAbout(DialogRef dialog, DialogItemIndex item)
 	Handle h;
 	Rect area, icon;
 	char s[128], version[16];
-	short x;
+	size_t i;
 	GetDialogItem(dialog, item, &type, &h, &area);
 	SetRect(&icon, area.left + 4, area.top + 4, area.left + 36, area.top + 36);
 	PlotIconID(&icon, kAlignNone, kTransformNone, 128);
-	x = (short)(area.left + 52);
-	UseThemeFont(kThemeEmphasizedSystemFont, smSystemScript);
-	ab_string(kStrTitleMain, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + 16));
-	UseThemeFont(kThemeSystemFont, smSystemScript);
-	ab_string(kStrAboutTag, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + 34));
 	Version(version, sizeof(version));
-	ab_string(kStrVersion, version, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + 52));
-	ab_string(kStrCreditCode, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + CREDITS_BASELINE));
-	ab_string(kStrCreditDesign, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + CREDITS_BASELINE + LINE));
-	ab_string(kStrAboutCopyright, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + LEGAL_BASELINE));
-	ab_string(kStrLicence, NULL, NULL, s, sizeof(s));
-	Text(s, x, (short)(area.top + LEGAL_BASELINE + LINE));
+	for (i = 0; i < LINES; i++) {
+		UseThemeFont(kLines[i].font, smSystemScript);
+		ab_string(kLines[i].string, version, NULL, s, sizeof(s));
+		Text(s, (short)(area.left + TEXT_LEFT), (short)(area.top + kLines[i].baseline));
+	}
+	UseThemeFont(kThemeSystemFont, smSystemScript);
+}
+
+short ab_about_spare(DialogRef dialog, char *tightest, size_t cap)
+{
+	DialogItemType type;
+	Handle h;
+	Rect area;
+	char s[128], version[16];
+	short worst = 32767;
+	size_t i;
+	GrafPtr saved;
+	GetDialogItem(dialog, kAboutArea, &type, &h, &area);
+	Version(version, sizeof(version));
+	GetPort(&saved);
+	SetPort((GrafPtr)GetDialogPort(dialog));
+	tightest[0] = 0;
+	for (i = 0; i < LINES; i++) {
+		short room;
+		UseThemeFont(kLines[i].font, smSystemScript);
+		ab_string(kLines[i].string, version, NULL, s, sizeof(s));
+		room = (short)(area.right - area.left - TEXT_LEFT - TextWidth(s, 0, (short)strlen(s)));
+		if (room < worst) {
+			worst = room;
+			strncpy(tightest, s, cap - 1);
+			tightest[cap - 1] = 0;
+		}
+	}
+	UseThemeFont(kThemeSystemFont, smSystemScript);
+	SetPort(saved);
+	return worst;
 }
 
 DialogRef ab_about_create(void)

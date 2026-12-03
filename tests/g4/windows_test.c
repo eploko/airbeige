@@ -207,6 +207,15 @@ int main(void)
 			GetDialogItem(about, 1, &type, &h, &ok);
 			Check(ok.top - text.bottom >= 16, "the text keeps at least 16 pixels clear of the buttons");
 			ButtonsFit(about, "About");
+			{
+				/* Each line drawn beside the icon must fit its text area with
+				   room to grow, as button labels must: nothing stops an
+				   overlong line at the area's edge, only at the window's. */
+				char line[128], what[200];
+				short spare = ab_about_spare(about, line, sizeof(line));
+				snprintf(what, sizeof(what), "About: every line has 24 pixels to spare (tightest: \"%s\", %d)", line, spare);
+				Check(spare >= 24, what);
+			}
 			DrawDialog(about);
 			Show("about", GetDialogWindow(about));
 			DisposeDialog(about);
