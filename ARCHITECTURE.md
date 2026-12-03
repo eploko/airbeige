@@ -73,7 +73,7 @@ The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 
 ### `tools`
 
-Python scripts the build runs: icons from PNG (`png_to_icons.py`), wording from UTF-8 to Mac Roman (`rez_macroman.py`), the licences as a resource and a document (`licences_to_rez.py`), MacBinary (`macbinary.py`) and the release archive (`make_release.py`). Others help by hand: the key extractor, the RTSP probe that replays a recorded session, and the converter for window snapshots.
+Python scripts the build runs: icons from PNG (`png_to_icons.py`), wording from UTF-8 to Mac Roman (`rez_macroman.py`), the licences as a resource and a document (`licences_to_rez.py`), MacBinary (`macbinary.py`), the Finder's "has bundle" flag (`set_bundle_bit.py`) and the release archive (`make_release.py`). Others help by hand: the key extractor, the RTSP probe that replays a recorded session, and the converter for window snapshots.
 
 ### `third_party`
 
