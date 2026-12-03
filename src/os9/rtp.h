@@ -9,8 +9,8 @@
 /* The UDP side of a session: audio, control (sync) and timing endpoints with
    Open Transport notifiers, the timing exchange that feeds the clock model,
    and the timeline built from sync packets. Open Transport must be
-   initialised. All functions here are for task time; the notifiers are
-   internal. */
+   initialised. Functions here are for task time unless marked otherwise;
+   the notifiers are internal. */
 
 /* Binds the three endpoints. Returns 1 on success. */
 int ab_rtp_open(const ab_ports *ports);
@@ -57,8 +57,9 @@ typedef struct {
    there is no session, clock estimate or timeline yet. */
 int ab_rtp_schedule(ab_schedule *out);
 
-/* Copies decoded audio from the playback ring (see ring.h): silence where
-   packets are missing. Returns how many frames were real audio. */
+/* The Sound Manager callback: copies decoded audio from the playback ring
+   (see ring.h), silence where packets are missing. Returns how many frames
+   were real audio. */
 uint32_t ab_rtp_read(uint32_t rtp, uint32_t frames, int16_t *out);
 
 /* The sender's clock at a local time, from the clock model (microseconds). */
