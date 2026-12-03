@@ -16,7 +16,9 @@
 #define FIELD_MAX 255
 
 /* The innermost loop running now: a loop can run inside another (an alert
-   over a dialog), so each call restores what it replaced. */
+   over a dialog), so ab_modal_dialog and ab_modal_alert restore what they
+   replaced; ab_modal_nav leaves its handler in place, for the one Navigation
+   Services call that follows. */
 static ab_modal_events gEvents;
 static DialogItemIndex gField;
 static ab_modal_accepts gAccepts;
