@@ -80,7 +80,7 @@ The README explains how to build. Before opening a pull request:
   - `AirBeigeG4Latency` for the output delay measurement. It needs a cable from line out to line in, and plays loud clicks;
   - `AirBeigeG4Soak`, two hours of playback, for changes to timing or playback.
 
-  There is no continuous integration for Mac OS 9, so paste the `PASSED` or `FAILED` summary lines into the pull request, with the Mac model and Mac OS version they ran on.
+  There is no continuous integration for Mac OS 9, so paste each program's summary line into the pull request (`PASSED` or `FAILED`, or `== all: N failures` from `AirBeigeG4Tests`), with the Mac model and Mac OS version they ran on.
 
 - **New behaviour comes with a test,** and a bug fix with a test that fails before the fix and passes after it. An interface change adds its states to `AirBeigeG4Windows`, which checks margins, text fit and Balloon Help.
 
