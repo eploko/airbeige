@@ -69,7 +69,7 @@ The Mac OS 9 side of the protocol: networking, playback and Bonjour.
 
 ### `tests` and `tests/g4`
 
-`tests` holds the host tests, one executable per core module, with vectors captured from real senders (`vectors_macos27.h`). `tests/g4` holds programs that run on the classic Mac through Retro68's LaunchAPPL: the host tests on big-endian PowerPC, a fake sender on the Mac's own address (`loopback.c`), the preferences file, the log, every window and dialog drawn on screen and measured (`windows_test.c`), and the output delay with a cable (`latency.c`).
+`tests` holds the host tests, one executable per core module (`drift.c` is tested in `test_timeline`) and three for the build's tools, with vectors captured from real senders (`vectors_macos27.h`). `tests/g4` holds programs that run on the classic Mac through Retro68's LaunchAPPL: the host tests on big-endian PowerPC, a fake sender on the Mac's own address (`loopback.c`), the preferences file, the log, every window and dialog drawn on screen and measured (`windows_test.c`), and the output delay with a cable (`latency.c`).
 
 ### `tools`
 
