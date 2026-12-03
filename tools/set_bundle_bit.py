@@ -13,6 +13,7 @@ Usage: set_bundle_bit.py <file.bin>
 import pathlib
 import sys
 
+sys.dont_write_bytecode = True  # no __pycache__ in the source tree from each build
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # python -I leaves the tools' folder out
 from macbinary import crc16  # noqa: E402
 
