@@ -6,8 +6,10 @@
 #include <string.h>
 #include <Files.h>
 #include <Folders.h>
+#include <Resources.h>
 #include <Script.h>
 #include "log.h"
+#include "playback.h"
 #include "prefs.h"
 
 #define TEST_PREFS "AirBeige Test Preferences"
@@ -29,6 +31,21 @@ static OSErr Spec(const char *name, FSSpec *spec)
 	p[0] = (unsigned char)strlen(name);
 	memcpy(p + 1, name, p[0]);
 	return FSMakeFSSpec(vref, dir, p, spec);
+}
+
+/* Writes the settings resource as given, as an older or damaged AirBeige
+   might have left it. */
+static void WriteSettings(const FSSpec *spec, const uint8_t *bytes, long len)
+{
+	short saved = CurResFile(), ref = FSpOpenResFile(spec, fsRdWrPerm);
+	Handle h;
+	if (ref == -1) return;
+	UseResFile(ref);
+	h = Get1Resource('ABpf', 128);
+	if (h) { RemoveResource(h); DisposeHandle(h); }
+	if (PtrToHand(bytes, &h, len) == noErr) AddResource(h, 'ABpf', 128, (ConstStr255Param)"\p");
+	CloseResFile(ref);
+	UseResFile(saved);
 }
 
 static int SameName(const FSSpec *spec, const char *name)
@@ -69,6 +86,7 @@ int main(void)
 	CHECK(ab_prefs_key(back, sizeof(back)) == 0, "a new file holds no key");
 	ab_prefs_settings(&s);
 	CHECK(!s.log_enabled && !s.details_open && !s.window_top && !s.window_left, "a new file gives the defaults: no log, details closed");
+	CHECK(s.output_delay_ms == AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS, "a new file gives the G4's measured output delay");
 
 	/* The key, as the drop window stores it, comes back after a relaunch. */
 	for (i = 0; i < sizeof(key); i++) key[i] = (uint8_t)(i * 31 + 7);
@@ -89,6 +107,34 @@ int main(void)
 	ab_prefs_set_settings(&s);
 	ab_prefs_settings(&t);
 	CHECK(!t.log_enabled && t.details_open, "turning logging off sticks, and leaves the rest");
+
+	/* The output delay: the user's value comes back, at both ends of the field's range. */
+	s.output_delay_ms = 250;
+	ab_prefs_set_settings(&s);
+	ab_prefs_settings(&t);
+	CHECK(t.output_delay_ms == 250 && t.details_open && t.window_left == 1700, "the output delay comes back as stored, with the rest");
+	s.output_delay_ms = 0;
+	ab_prefs_set_settings(&s);
+	ab_prefs_settings(&t);
+	CHECK(t.output_delay_ms == 0, "an output delay of 0 is kept, not taken for missing");
+	s.output_delay_ms = AB_PREFS_MAX_OUTPUT_DELAY_MS;
+	ab_prefs_set_settings(&s);
+	ab_prefs_settings(&t);
+	CHECK(t.output_delay_ms == AB_PREFS_MAX_OUTPUT_DELAY_MS, "the largest output delay is kept");
+	{
+		/* Settings from before the output delay existed keep their values. */
+		static const uint8_t v1[8] = { 0, 1, 0, 3, 0xff, 0xec, 0x06, 0xa4 };
+		static const uint8_t too_big[10] = { 0, 2, 0, 3, 0, 40, 0, 50, 0x03, 0xe8 };
+		WriteSettings(&test, v1, sizeof(v1));
+		ab_prefs_settings(&t);
+		CHECK(t.log_enabled && t.details_open && t.window_top == -20 && t.window_left == 1700,
+			"settings stored before the output delay existed keep their values");
+		CHECK(t.output_delay_ms == AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS, "and get the default output delay");
+		WriteSettings(&test, too_big, sizeof(too_big));
+		ab_prefs_settings(&t);
+		CHECK(t.output_delay_ms == AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS && t.window_top == 40,
+			"an output delay over 999 ms is replaced by the default, keeping the rest");
+	}
 
 	/* The log file is found after it is renamed. */
 	Spec("AirBeige Test Log", &log1);

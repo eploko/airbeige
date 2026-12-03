@@ -16,7 +16,10 @@ typedef struct {
 	int log_enabled;
 	int details_open;
 	short window_top, window_left;   /* 0, 0: not placed yet */
+	short output_delay_ms;           /* 0..AB_PREFS_MAX_OUTPUT_DELAY_MS */
 } ab_settings;
+
+#define AB_PREFS_MAX_OUTPUT_DELAY_MS 999
 
 /* Names the preferences file and creates it if missing. Returns noErr, or the
    error that left AirBeige without one (it then keeps defaults in memory). */
@@ -28,7 +31,9 @@ size_t ab_prefs_key(uint8_t *der, size_t cap);
 OSErr ab_prefs_set_key(const uint8_t *der, size_t len);
 
 /* Settings missing or unreadable come back as defaults: logging off, details
-   closed, window not placed. */
+   closed, window not placed, output delay AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS.
+   Settings stored before the output delay existed keep their values and get
+   the default delay. */
 void ab_prefs_settings(ab_settings *settings);
 OSErr ab_prefs_set_settings(const ab_settings *settings);
 

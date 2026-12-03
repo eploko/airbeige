@@ -19,9 +19,9 @@ int main(void)
 	if (!sources.line) ab_log("Input: no source named \"line\"; recording from the selected one");
 	ab_measure_run(sources.line, NULL, NULL, &result);
 	if (result.status == AB_MEASURE_OK) {
-		ab_log("PASS output delay %ld us (%d of %d clicks, %ld..%ld us); AB_PLAYBACK_OUTPUT_LATENCY_US is %ld",
+		ab_log("PASS output delay %ld us (%d of %d clicks, %ld..%ld us); the default is %d ms",
 			(long)result.delay_us, result.heard, result.clicks, (long)result.min_us, (long)result.max_us,
-			(long)AB_PLAYBACK_OUTPUT_LATENCY_US);
+			AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS);
 	} else if (result.status == AB_MEASURE_NOT_HEARD) {
 		ab_log("FAIL found %d of %d clicks: is the cable in line out and line in?", result.heard, result.clicks);
 	} else {

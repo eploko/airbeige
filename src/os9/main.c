@@ -649,6 +649,8 @@ int main(void)
 	gHaveKey = LoadKey();
 	ab_prefs_settings(&settings);
 	gDetailsOpen = settings.details_open;
+	ab_playback_set_output_delay((int32_t)settings.output_delay_ms * 1000);
+	ab_log("Output delay: %d ms", settings.output_delay_ms);
 	CurrentView(&view);
 	if (!ab_window_open(settings.window_top, settings.window_left, &view, KeyFile)) {
 		ab_log("Could not open the window");

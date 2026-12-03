@@ -7,14 +7,18 @@
 #include <Resources.h>
 #include <Script.h>
 #include "log.h"
+#include "playback.h"
 
 #define CREATOR 'ABge'
 #define KEY_TYPE 'AKey'
 #define SETTINGS_TYPE 'ABpf'
 #define ALIAS_TYPE 'alis'
 #define RES_ID 128
-#define SETTINGS_VERSION 1
-#define SETTINGS_BYTES 8   /* version, flags, window top, window left: 16-bit big-endian each */
+/* Version, flags, window top, window left, and from version 2 the output
+   delay in milliseconds: 16-bit big-endian each. */
+#define SETTINGS_VERSION 2
+#define SETTINGS_BYTES 10
+#define SETTINGS_V1_BYTES 8
 
 static FSSpec gSpec;
 static int gHaveSpec;
@@ -149,14 +153,23 @@ void ab_prefs_settings(ab_settings *settings)
 {
 	Handle h = Read(SETTINGS_TYPE);
 	const uint8_t *b;
+	Size size;
+	int version;
 	memset(settings, 0, sizeof(*settings));
+	settings->output_delay_ms = AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS;
 	if (!h) return;
 	b = (const uint8_t *)*h;
-	if (GetHandleSize(h) == SETTINGS_BYTES && (b[0] << 8 | b[1]) == SETTINGS_VERSION) {
+	size = GetHandleSize(h);
+	version = size >= 2 ? (b[0] << 8 | b[1]) : 0;
+	if ((version == 1 && size == SETTINGS_V1_BYTES) || (version == SETTINGS_VERSION && size == SETTINGS_BYTES)) {
 		settings->log_enabled = (b[3] & 1) != 0;
 		settings->details_open = (b[3] & 2) != 0;
 		settings->window_top = (short)(b[4] << 8 | b[5]);
 		settings->window_left = (short)(b[6] << 8 | b[7]);
+	}
+	if (version == SETTINGS_VERSION && size == SETTINGS_BYTES) {
+		int delay = b[8] << 8 | b[9];
+		if (delay <= AB_PREFS_MAX_OUTPUT_DELAY_MS) settings->output_delay_ms = (short)delay;
 	}
 	DisposeHandle(h);
 }
@@ -172,6 +185,8 @@ OSErr ab_prefs_set_settings(const ab_settings *settings)
 	b[5] = (uint8_t)settings->window_top;
 	b[6] = (uint8_t)((uint16_t)settings->window_left >> 8);
 	b[7] = (uint8_t)settings->window_left;
+	b[8] = (uint8_t)((uint16_t)settings->output_delay_ms >> 8);
+	b[9] = (uint8_t)settings->output_delay_ms;
 	return Write(SETTINGS_TYPE, b, sizeof(b));
 }
 

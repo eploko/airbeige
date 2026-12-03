@@ -4,17 +4,17 @@
 #include <stdint.h>
 
 /* The output chain's shape, and when a buffer queued now will be heard: after
-   the buffers still queued ahead of it, plus what the Sound Manager and the
-   hardware add. That last part was measured on the Mirrored Drive Doors G4 by
-   measure.c with line out cabled to line in (2026-12-02: 18 clicks,
-   13261..13270 us); it is an upper bound, as input delays can only add to it.
-   The Sound Manager cannot report it there: siOutputLatency returns -32767. */
+   the buffers still queued ahead of it, plus the output delay the Sound
+   Manager and the hardware add, set in Preferences. The default is the
+   Mirrored Drive Doors G4's, measured by measure.c with line out cabled to
+   line in (2026-12-02: 18 clicks, 13261..13270 us); it is an upper bound, as
+   input delays can only add to it. The Sound Manager cannot report it there:
+   siOutputLatency returns -32767. */
 #define AB_PLAYBACK_BUFFER_FRAMES 1024
 #define AB_PLAYBACK_BUFFER_COUNT 3
 #define AB_PLAYBACK_BUFFER_US ((int64_t)AB_PLAYBACK_BUFFER_FRAMES * 1000000 / 44100)
-#define AB_PLAYBACK_OUTPUT_LATENCY_US 13265
 #define AB_PLAYBACK_QUEUED_US ((AB_PLAYBACK_BUFFER_COUNT - 1) * AB_PLAYBACK_BUFFER_US)
-#define AB_PLAYBACK_HEARD_AFTER_US (AB_PLAYBACK_QUEUED_US + AB_PLAYBACK_OUTPUT_LATENCY_US)
+#define AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS 13
 
 /* Plays the receiver's ring through the Sound Manager: three buffers of 1024
    frames refilled from the callback at interrupt time, each starting at the
@@ -35,12 +35,17 @@ typedef struct {
 	int32_t centred_min_us, centred_max_us;   /* the drift module's smoothed error, same period */
 	uint32_t spikes;                          /* buffers with raw lateness beyond 3 ms, same period */
 	int32_t queue_error;        /* first error queueing a buffer at interrupt time, if any */
+	int32_t restart_jump_frames; /* the last restart: frames skipped (negative: replayed) */
 } ab_playback_stats;
 
 int ab_playback_start(void);
 void ab_playback_stop(void);
 /* After FLUSH: the next buffer picks the frame due afresh. Task time. */
 void ab_playback_restart(void);
+
+/* The output delay, from Preferences; takes effect at once, also while
+   playing, through a restart. Task time. */
+void ab_playback_set_output_delay(int32_t us);
 
 void ab_playback_get_stats(ab_playback_stats *stats);
 void ab_playback_reset_range(void);

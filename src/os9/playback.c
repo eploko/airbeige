@@ -24,6 +24,8 @@ static SndCallBackUPP gCallback;
 /* Interrupt-time state. */
 static volatile int gStopping;
 static volatile int gRestart; /* set at task time: re-anchor on the next buffer */
+static volatile int32_t gOutputDelayUs = AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS * 1000; /* task time's */
+static int32_t gActiveDelayUs = AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS * 1000; /* taken up at a restart */
 static int gStarted;
 static uint32_t gNextRtp;
 static ab_drift gDrift;
@@ -47,10 +49,15 @@ static void Fill(Buffer *b)
 	ab_schedule s;
 	int64_t heard;
 	int32_t step = BUFFER_FRAMES;
-	uint32_t real;
+	uint32_t real, continuing = gNextRtp;
+	int restarted = 0;
 
+	/* The delay changes only here, so one buffer never mixes the old anchor
+	   with the new delay. */
 	if (gRestart) {
 		gRestart = 0;
+		gActiveDelayUs = gOutputDelayUs;
+		restarted = gStarted;
 		gStarted = 0;
 	}
 	if (!ab_rtp_schedule(&s)) {
@@ -59,9 +66,10 @@ static void Fill(Buffer *b)
 		gStats.waiting_buffers++;
 		return;
 	}
-	heard = NowUs() + AB_PLAYBACK_HEARD_AFTER_US;
+	heard = NowUs() + AB_PLAYBACK_QUEUED_US + gActiveDelayUs;
 	if (!gStarted) {
 		gNextRtp = ab_timeline_rtp_at_local(&s.timeline, &s.clock, heard);
+		if (restarted) gStats.restart_jump_frames = (int32_t)(gNextRtp - continuing);
 		ab_drift_init(&gDrift);
 		gStarted = 1;
 	} else {
@@ -129,6 +137,7 @@ int ab_playback_start(void)
 	ab_playback_reset_range();
 	gStarted = 0;
 	gStopping = 0;
+	gActiveDelayUs = gOutputDelayUs;
 	for (i = 0; i < BUFFER_COUNT; i++) {
 		ExtSoundHeader *h = &gBuffers[i].header;
 		memset(h, 0, sizeof(*h));
@@ -180,6 +189,14 @@ void ab_playback_stop(void)
 
 void ab_playback_restart(void)
 {
+	gRestart = 1;
+}
+
+void ab_playback_set_output_delay(int32_t us)
+{
+	if (us == gOutputDelayUs) return;
+	gOutputDelayUs = us;
+	AB_COMPILER_BARRIER();
 	gRestart = 1;
 }
 

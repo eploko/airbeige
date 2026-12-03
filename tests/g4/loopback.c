@@ -42,6 +42,7 @@
 #define SENDER_OFFSET_US 3900000000000000LL
 #define RTP_BASE 1150860632u
 #define FRAMES_PER_PACKET 352
+#define DELAY_CHANGE_MS 100
 
 static const ab_ports kReceiver = { 6000, 6001, 6002 };
 enum { kSenderAudio = 7000, kSenderControl = 7001, kSenderTiming = 7002 };
@@ -253,6 +254,9 @@ int main(void)
 	static int16_t played[FRAMES_PER_PACKET * 2];
 	uint32_t play_packet = 0, compared = 0, mismatched = 0, missing = 0;
 	int range_reset = 0;
+#ifdef PLAYBACK_TEST
+	int delay_changed = 0;
+#endif
 	ab_stream stream;
 	ab_rtp_stats st;
 	EventRecord e;
@@ -331,6 +335,12 @@ int main(void)
 		if (DROP_EVERY) AnswerResends(audio_sent);
 #ifdef PLAYBACK_TEST
 		if (!range_reset && now - gStartLocal >= 20000000) { ab_playback_reset_range(); range_reset = 1; }
+		/* Preferences' OK mid-song: 100 ms more output delay must move
+		   playback 100 ms ahead at once, without a resync or a lateness spike. */
+		if (!delay_changed && now - gStartLocal >= 50000000) {
+			ab_playback_set_output_delay((AB_PLAYBACK_DEFAULT_OUTPUT_DELAY_MS + DELAY_CHANGE_MS) * 1000L);
+			delay_changed = 1;
+		}
 #else
 		/* Play the ring about a second behind the newest packet and compare. */
 		while (play_packet + LOOP_PACKETS < audio_sent) {
@@ -390,6 +400,10 @@ int main(void)
 		snprintf(line, sizeof(line), "raw lateness after 20 s: %ld..%ld us, last %ld; %lu buffers beyond 3 ms (want under 0.1%%)",
 			(long)ps.lateness_min_us, (long)ps.lateness_max_us, (long)ps.last_lateness_us, (unsigned long)ps.spikes);
 		Check(ps.spikes * 1000 < ps.buffers, line);
+		snprintf(line, sizeof(line), "output delay +%d ms at 50 s: playback jumped %ld frames (want %d +- 200)",
+			DELAY_CHANGE_MS, (long)ps.restart_jump_frames, DELAY_CHANGE_MS * 441 / 10);
+		Check(delay_changed && ps.restart_jump_frames > DELAY_CHANGE_MS * 441 / 10 - 200
+			&& ps.restart_jump_frames < DELAY_CHANGE_MS * 441 / 10 + 200, line);
 		snprintf(line, sizeof(line), "drift: %lu frames dropped, %lu repeated, %lu resyncs",
 			(unsigned long)ps.dropped_frames, (unsigned long)ps.repeated_frames, (unsigned long)ps.resyncs);
 		Check(ps.resyncs == 0 && ps.dropped_frames + ps.repeated_frames < 1000UL * RUN_SECONDS / 60, line);
