@@ -27,7 +27,8 @@ void ab_rtp_flush(void);
 void ab_rtp_stop(void);
 
 /* Call from the event loop: sends timing requests, applies timing replies
-   and sync packets, and logs a status line every 10 seconds. */
+   and sync packets, publishes the schedule playback reads, asks for lost
+   packets again, and logs a status line every 10 seconds. */
 void ab_rtp_idle(void);
 
 /* What the receiver has seen in the current session. */
