@@ -66,6 +66,10 @@ add_application(AirBeige CREATOR ABge
 add_custom_command(TARGET AirBeige_APPL POST_BUILD
     COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/set_bundle_bit.py" "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.bin")
 
+# Development builds for LaunchAPPL may carry the developer's key, so they
+# make no release: only a build without it packs one.
+option(AIRBEIGE_EMBED_DEV_KEY "Build the AIRBEIGE_KEY_PEM key into AirBeige, for testing on the G4 only" OFF)
+
 # The release: one StuffIt archive of the folder "AirBeige <version>", holding
 # the application and AirBeige Acknowledgements, in MacBinary, as small Mac
 # applications of the time shipped. It follows the application's last step,
@@ -89,14 +93,14 @@ add_custom_command(
         "${CMAKE_SOURCE_DIR}/tools/make_release.py" "${CMAKE_SOURCE_DIR}/tools/macbinary.py"
     COMMENT "Packing AirBeige-${AIRBEIGE_VERSION}.sit.bin"
     VERBATIM)
-add_custom_target(AirBeigeRelease ALL DEPENDS "${AIRBEIGE_RELEASE}")
+if(NOT AIRBEIGE_EMBED_DEV_KEY)
+    add_custom_target(AirBeigeRelease ALL DEPENDS "${AIRBEIGE_RELEASE}")
+endif()
 
 target_compile_definitions(AirBeige PRIVATE AIRBEIGE_RUN_SECONDS=${AIRBEIGE_RUN_SECONDS})
 if(AIRBEIGE_LOG_FILE)
     target_compile_definitions(AirBeige PRIVATE "AIRBEIGE_LOG_FILE=\"${AIRBEIGE_LOG_FILE}\"")
 endif()
-# Development builds for LaunchAPPL may carry the developer's key; releases never do.
-option(AIRBEIGE_EMBED_DEV_KEY "Build the AIRBEIGE_KEY_PEM key into AirBeige, for testing on the G4 only" OFF)
 if(AIRBEIGE_EMBED_DEV_KEY)
     if(NOT AIRBEIGE_HAVE_DEV_KEY)
         message(FATAL_ERROR "AIRBEIGE_EMBED_DEV_KEY needs AIRBEIGE_KEY_PEM")
