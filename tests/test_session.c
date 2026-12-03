@@ -251,7 +251,6 @@ static void answers_unhandled_methods_with_501(void)
     CHECK_EQ_STR(reply, "RTSP/1.0 400 Bad Request\r\nServer: AirTunes/105.1\r\nContent-Length: 0\r\n\r\n");
 }
 
-/* The Bonjour name's prefix must be the device ID signed in Apple-Response. */
 /* While AirBeige measures its own output, a sender must be refused as
    shairport-sync refuses one when another is playing, so it reports the
    receiver busy instead of streaming into a measurement; picking the
@@ -282,6 +281,7 @@ static void turns_streams_away_while_busy(void)
     }
 }
 
+/* The Bonjour name's prefix must be the device ID signed in Apple-Response. */
 static void names_the_service_after_the_device_id(void)
 {
     char name[64];
