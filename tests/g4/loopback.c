@@ -12,9 +12,18 @@
    ALAC encoder and AES-encrypted as macOS does. The test plays the receiver's
    ring back about a second behind and compares every frame with the source.
 
-   Checks after 60 s go to "out": timing replies, clock validity and accuracy,
-   drift, sync packets and latency, audio packets without gaps, decoding
-   without errors, bit-exact audio in the ring, and decode time per packet. */
+   Checks after RUN_SECONDS (60 by default) go to "out": timing replies,
+   clock validity and accuracy, drift, sync packets and latency, audio
+   packets without gaps, decoding without errors, bit-exact audio in the
+   ring, and decode time per packet.
+
+   The same file builds the other loopback programs: AirBeigeG4Loss
+   (DROP_EVERY: one packet in 50 lost, and recovered by resend requests),
+   AirBeigeG4Playback (PLAYBACK_TEST: the ring played through the Sound
+   Manager, muted, checked for lateness and drift instead of compared, with
+   the output delay changed mid-run), AirBeigeG4Stall (STALL_TEST: the same
+   with the event loop stalled for 10 s) and AirBeigeG4Soak (the playback
+   test for two hours). */
 #include <stdio.h>
 #include <string.h>
 #include <Events.h>
