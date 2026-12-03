@@ -13,8 +13,10 @@
 #include <TextUtils.h>
 #include "strings.h"
 
-#define WIDTH 340
-#define MARGIN 14
+/* 16 pixels from the frame to the nearest ink on every side, as in every
+   AirBeige window. */
+#define WIDTH 344
+#define MARGIN 16
 #define WELL_TOP 54
 #define WELL_HEIGHT 104
 #define BUTTON_WIDTH 108
@@ -47,7 +49,7 @@ static short TriangleTop(const ab_view *v)
 static short Height(const ab_view *v)
 {
 	if (v->mode == AB_VIEW_STATUS)
-		return (short)(TriangleTop(v) + TRIANGLE_HEIGHT + (v->details_open && v->rows ? v->rows * ROW_HEIGHT + 4 : 0) + 8);
+		return (short)(TriangleTop(v) + TRIANGLE_HEIGHT + (v->details_open && v->rows ? v->rows * ROW_HEIGHT + 4 : 0) + 10);
 	return WELL_TOP + WELL_HEIGHT + 12 + (v->message[0] ? MESSAGE_HEIGHT + 10 : 0) + BUTTON_HEIGHT + MARGIN;
 }
 
@@ -105,7 +107,7 @@ static void DrawKey(void)
 
 	UseThemeFont(kThemeSystemFont, smSystemScript);
 	ab_string(kStrFirstIntro, NULL, NULL, s, sizeof(s));
-	Wrapped(s, MARGIN, 12, WIDTH - MARGIN, WELL_TOP - 4);
+	Wrapped(s, MARGIN, 13, WIDTH - MARGIN, WELL_TOP - 4);
 
 	WellRect(&r);
 	Colour(0xEEEE, 0xEEEE, 0xEEEE);
@@ -154,7 +156,8 @@ static void DrawStatus(void)
 {
 	Rect icon, lamp;
 	short x = MARGIN + 32 + 12;
-	SetRect(&icon, MARGIN, 14, MARGIN + 32, 46);
+	/* The icon's art starts 5 pixels into its cell: its ink lines up with the margin. */
+	SetRect(&icon, MARGIN - 5, 14, MARGIN + 27, 46);
 	PlotIconID(&icon, kAlignNone, kTransformNone, 128);
 	UseThemeFont(kThemeEmphasizedSystemFont, smSystemScript);
 	Text(gView.name, x, 27);

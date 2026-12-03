@@ -135,9 +135,11 @@ resource 'dlgx' (130) {
 
 /* Acknowledgements: item 2 is Appearance's scrolling text box (procID 432,
    kControlScrollTextBoxProc), its value the 'TEXT' resource it shows. As a
-   dialog item, ModalDialog tracks its scroll bar. */
+   dialog item, ModalDialog tracks its scroll bar. Every edge shows 16
+   pixels from the frame to the nearest ink: the box draws 1 pixel inside
+   its bounds at the top and left and its scroll bar 4 outside at the right. */
 resource 'CNTL' (130, "Licences") {
-	{ 12, 12, 304, 450 }, 128, visible, 0, 0, 432, 0, ""
+	{ 15, 15, 296, 441 }, 128, visible, 0, 0, 432, 0, ""
 };
 
 resource 'DLOG' (130, "Acknowledgements") {
@@ -146,8 +148,8 @@ resource 'DLOG' (130, "Acknowledgements") {
 
 resource 'DITL' (130, "Acknowledgements") {
 	{
-		{ 318, 378, 338, 448 }, Button { enabled, "OK" };
-		{ 12, 12, 304, 450 }, Control { enabled, 130 }
+		{ 310, 370, 330, 440 }, Button { enabled, "OK" };
+		{ 15, 15, 296, 441 }, Control { enabled, 130 }
 	}
 };
 
