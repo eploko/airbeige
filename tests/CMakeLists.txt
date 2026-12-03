@@ -32,3 +32,6 @@ add_test(NAME test_alac COMMAND test_alac)
 add_test(NAME test_png_to_icons COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tests/test_png_to_icons.py")
 # The licence gatherer: the shipped document and the resource hold the same text.
 add_test(NAME test_licences COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tests/test_licences.py")
+
+# The release packer: every CRC and length StuffIt checks, and files that come out as they went in.
+add_test(NAME test_release COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tests/test_release.py")

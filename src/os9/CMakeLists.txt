@@ -37,7 +37,7 @@ add_custom_command(
     OUTPUT "${AIRBEIGE_ACK_DOCUMENT}"
     COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py"
         --document "AirBeige Acknowledgements" "${AIRBEIGE_ACK_DOCUMENT}" ${AIRBEIGE_LICENCES}
-    DEPENDS "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" ${AIRBEIGE_LICENCE_FILES}
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/licences_to_rez.py" "${CMAKE_SOURCE_DIR}/tools/macbinary.py" ${AIRBEIGE_LICENCE_FILES}
     COMMENT "Writing AirBeige Acknowledgements"
     VERBATIM)
 add_custom_target(AirBeigeAcknowledgements ALL DEPENDS "${AIRBEIGE_ACK_DOCUMENT}")
@@ -63,6 +63,22 @@ add_application(AirBeige CREATOR ABge
 # "has bundle" is set. Only the MacBinary file (AirBeige.bin) gets the flag.
 add_custom_command(TARGET AirBeige_APPL POST_BUILD
     COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/set_bundle_bit.py" "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.bin")
+
+# The release: one StuffIt archive of the folder "AirBeige <version>", holding
+# the application and AirBeige Acknowledgements, in MacBinary, as small Mac
+# applications of the time shipped. It follows the application's last step,
+# the "has bundle" flag set above.
+set(AIRBEIGE_RELEASE "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.sit.bin")
+add_custom_command(
+    OUTPUT "${AIRBEIGE_RELEASE}"
+    COMMAND Python3::Interpreter -I "${CMAKE_SOURCE_DIR}/tools/make_release.py"
+        "${AIRBEIGE_RELEASE}" "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.bin" "${AIRBEIGE_ACK_DOCUMENT}"
+    DEPENDS AirBeige_APPL "${CMAKE_CURRENT_BINARY_DIR}/AirBeige.bin" "${AIRBEIGE_ACK_DOCUMENT}"
+        "${CMAKE_SOURCE_DIR}/tools/make_release.py" "${CMAKE_SOURCE_DIR}/tools/macbinary.py"
+    COMMENT "Packing AirBeige.sit.bin"
+    VERBATIM)
+add_custom_target(AirBeigeRelease ALL DEPENDS "${AIRBEIGE_RELEASE}")
+
 target_compile_definitions(AirBeige PRIVATE AIRBEIGE_RUN_SECONDS=${AIRBEIGE_RUN_SECONDS})
 if(AIRBEIGE_LOG_FILE)
     target_compile_definitions(AirBeige PRIVATE "AIRBEIGE_LOG_FILE=\"${AIRBEIGE_LOG_FILE}\"")
