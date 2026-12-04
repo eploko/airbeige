@@ -1,6 +1,6 @@
 # Screenshots
 
-AirBeige on a Power Mac G4 under Mac OS 9.2.2. These are captures of the classic Mac's own screen, taken by the window test (`AirBeigeG4Windows`) and converted with `tools/snapshots_to_png.py`, so they show exactly what AirBeige draws. The names and addresses in them are examples: the addresses are from the range set aside for documentation (192.0.2.0/24).
+AirBeige's windows and dialogs. The names and addresses in them are examples: the addresses are from the range set aside for documentation (192.0.2.0/24).
 
 Playing from a sender, with Details open.
 
