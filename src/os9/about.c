@@ -117,7 +117,7 @@ DialogRef ab_about_create(void)
     GetDialogItem(dialog, kAboutArea, &type, &h, &r);
     SetDialogItem(dialog, kAboutArea, type, (Handle)gDrawUPP, &r);
     SetDialogDefaultItem(dialog, kOK);
-    SetDialogCancelItem(dialog, kOK); /* Escape and Command-period too: OK loses nothing */
+    SetDialogCancelItem(dialog, kOK); /* Escape and ⌘. too: OK loses nothing */
     ShowWindow(GetDialogWindow(dialog));
     return dialog;
 }

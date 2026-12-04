@@ -213,7 +213,7 @@ static int ClosesWith(DialogRef dialog, unsigned char c, short key, EventModifie
     return StdFilterProc(dialog, &e, &item) && item == 1;
 }
 
-/* Escape and Command-period close a box that has only OK, which loses nothing.
+/* Escape and ⌘. close a box that has only OK, which loses nothing.
    The period is the keypad's: the filter reads the character the key makes,
    and the main keyboard's period key is not "." in every layout. */
 static void EscapeCloses(DialogRef dialog, const char *name)
@@ -221,7 +221,7 @@ static void EscapeCloses(DialogRef dialog, const char *name)
     char what[96];
     snprintf(what, sizeof(what), "Escape closes %s", name);
     Check(ClosesWith(dialog, 0x1B, 0x35, 0), what);
-    snprintf(what, sizeof(what), "Command-period closes %s", name);
+    snprintf(what, sizeof(what), "⌘. closes %s", name);
     Check(ClosesWith(dialog, '.', 0x41, cmdKey), what);
 }
 
@@ -451,7 +451,7 @@ static void TypingInPreferences(void)
     Check(strcmp(gTyped[1], "25") == 0, "pasting text that is not digits changes nothing");
     Check(strcmp(gTyped[2], "259") == 0, "pasting digits inserts them");
     Check(gFileDimmed && gEditOn, "while Preferences is open, the File menu is dimmed and the Edit menu is not");
-    Check(gTyped[3][0] == 0 && strcmp(gCut, "259") == 0, "Command-X cuts the delay to the clipboard");
+    Check(gTyped[3][0] == 0 && strcmp(gCut, "259") == 0, "⌘X cuts the delay to the clipboard");
     Check(gOkDimmed, "with the delay empty, OK is dimmed");
     Check(gStillOpen && result == 0, "and Return does not close Preferences");
     ZeroScrap();

@@ -24,7 +24,7 @@ target_compile_options(mdns PRIVATE -w -O0)
 
 # For testing through LaunchAPPL: run for a fixed time and always log to a
 # file next to the application ("out"). Empty: the log follows Preferences.
-set(AIRBEIGE_RUN_SECONDS 0 CACHE STRING "Quit after this many seconds (0: run until Cmd-Q)")
+set(AIRBEIGE_RUN_SECONDS 0 CACHE STRING "Quit after this many seconds (0: run until ⌘Q)")
 set(AIRBEIGE_LOG_FILE "" CACHE STRING "Always log to this file next to the application, for testing (empty: as Preferences say)")
 
 include(resources.cmake)

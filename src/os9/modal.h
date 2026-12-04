@@ -15,15 +15,15 @@ typedef void (*ab_modal_events)(const EventRecord *e);
    the field's whole text as a key or a paste would leave it. */
 typedef int (*ab_modal_accepts)(const char *text, long len);
 
-/* ModalDialog for the frontmost dialog, with Return, Enter, Escape and
-   Command-period handled as the standard filter handles them, except that
-   Return and Enter do nothing while the default button is dimmed.
+/* ModalDialog for the frontmost dialog, with Return, Enter, Escape and ⌘.
+   handled as the standard filter handles them, except that Return and
+   Enter do nothing while the default button is dimmed.
 
    The menu bar works while the dialog is open: File and Window are dimmed,
    as is About; Edit's Cut, Copy, Paste and Clear act on the text field item
-   field (0: the dialog has none), by menu or by their Command keys. Undo
-   stays dimmed: a field in a dialog keeps no undo. After an Edit command
-   item is field, so the caller can look at the text again.
+   field (0: the dialog has none), by menu or by ⌘X, ⌘C and ⌘V (Clear
+   has no key). Undo stays dimmed: a field in a dialog keeps no undo. After
+   an Edit command item is field, so the caller can look at the text again.
 
    With accepts (NULL: anything goes), typing or pasting that would leave the
    field holding text it refuses beeps and changes nothing. */

@@ -351,7 +351,7 @@ short ab_measure_window_spare(DialogRef dialog, char *paragraph, size_t cap)
 }
 
 /* While measuring: the bar, the time left, and Stop, Escape or
-   Command-period. Polled ten times a second from measure.c's loop, so it
+   ⌘. Polled ten times a second from measure.c's loop, so it
    reads the mouse and keys directly, without letting other applications run. */
 static int Progress(long done_us, long total_us, void *context)
 {
