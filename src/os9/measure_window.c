@@ -89,7 +89,8 @@ static void Compose(void)
         long left = (gView.total_us - gView.done_us + 999999) / 1000000;
         snprintf(a, sizeof(a), "%ld", left < 0 ? 0 : left);
         Add(kStrMeasuring, 0, NULL, NULL, NULL);
-        Add(kStrMeasureTimeLeft, 1, a, NULL, NULL);
+        /* The system font: the small one has no ⌘ to show ⌘. with. */
+        Add(kStrMeasureTimeLeft, 0, a, NULL, NULL);
         break;
     }
     case kResult:

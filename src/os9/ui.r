@@ -120,7 +120,7 @@ resource 'STR#' (128, "Wording") {
         "Listen through:";
         "Measure";
         "Measuring…";
-        "Time left: ^0 s. Press Command-period to stop.";
+        "Time left: ^0 s. Press ⌘. to stop.";
         "Stop";
         "This Mac’s sound comes out ^0 ms after AirBeige sends it.";
         "AirBeige heard ^0 of ^1 clicks, all within ^2 µs of each other.";
